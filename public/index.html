@@ -1,0 +1,70 @@
+<!doctype html>
+<html lang="vi">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>AI Group Chat</title>
+  <link rel="stylesheet" href="/style.css">
+  <script src="/vendor/marked.js"></script>
+  <script src="/vendor/purify.js"></script>
+</head>
+<body>
+  <div class="app">
+    <aside class="sidebar" id="sidebar">
+      <div class="brand">
+        <span class="brand-dots"><i></i><i></i><i></i><i></i></span>
+        <span>AI Group Chat</span>
+      </div>
+      <button class="btn primary block" id="newSession">＋ Phiên mới</button>
+
+      <section class="side-section">
+        <h3>Thành viên</h3>
+        <ul class="members" id="members"></ul>
+        <div class="chrome-status" id="chromeStatus"></div>
+      </section>
+
+      <section class="side-section grow">
+        <h3>Các phiên</h3>
+        <ul class="sessions" id="sessions"></ul>
+      </section>
+    </aside>
+
+    <main class="main" id="main">
+      <header class="topbar">
+        <button class="icon-btn menu-btn" id="menuBtn" aria-label="Mở menu">☰</button>
+        <h1 id="sessionTitle">Phiên mới</h1>
+      </header>
+
+      <div class="messages" id="messages">
+        <div class="empty" id="empty">
+          <h2>Hỏi một lần, cả nhóm cùng trả lời</h2>
+          <p>Gõ câu hỏi bên dưới. Dùng <code>@Gemini</code> để hỏi riêng một AI.<br>
+            Muốn chốt lại: <em>"Claude hãy review và tổng hợp giúp tôi kết luận"</em> hoặc bấm <strong>Tổng hợp bởi…</strong></p>
+        </div>
+      </div>
+
+      <form class="composer" id="composer">
+        <div class="attachments" id="attachments"></div>
+        <div class="composer-row">
+          <label class="icon-btn" title="Đính kèm hình hoặc tệp">
+            📎<input type="file" id="fileInput" multiple hidden>
+          </label>
+          <div class="input-wrap">
+            <textarea id="input" rows="1" placeholder="Nhắn cho cả nhóm… (Enter để gửi, Shift+Enter xuống dòng)"></textarea>
+            <ul class="mention-pop" id="mentionPop" hidden></ul>
+          </div>
+          <div class="synth-wrap">
+            <button type="button" class="btn ghost" id="synthBtn">Tổng hợp bởi…</button>
+            <ul class="synth-menu" id="synthMenu" hidden></ul>
+          </div>
+          <button type="submit" class="btn primary" id="sendBtn">Gửi</button>
+          <button type="button" class="btn danger" id="stopBtn" hidden>Dừng</button>
+        </div>
+        <div class="composer-error" id="composerError" hidden></div>
+      </form>
+      <div class="drop-overlay" id="dropOverlay" hidden>Thả tệp để đính kèm</div>
+    </main>
+  </div>
+  <script src="/app.js"></script>
+</body>
+</html>

@@ -134,7 +134,8 @@ export function createApp({ storage, orchestrator, hub, config }) {
 
 async function main() {
   const config = loadConfig();
-  const storage = new Storage(path.join(ROOT_DIR, 'data', 'sessions'));
+  // chế độ fake dùng thư mục riêng để không lẫn với dữ liệu thật
+  const storage = new Storage(path.join(ROOT_DIR, 'data', config.mode === 'fake' ? 'fake-sessions' : 'sessions'));
   const { getProviders } = await import('./providers/index.js');
   const providers = await getProviders(config.mode);
   let hub;
