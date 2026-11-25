@@ -11,6 +11,7 @@ export default createWebProvider({
     stopButton: '[data-testid="chat-input-stop"], [data-testid="assistant-message"][data-is-streaming="true"]',
     stopClick: '[data-testid="chat-input-stop"]',
     fileInput: 'input[data-testid="file-upload"]',
+    attachmentPreview: '[data-testid="file-thumbnail"]',
     assistantMessage: '[data-testid="assistant-message"]',
     assistantContent: '.standard-markdown',
     captchaMarker: 'iframe[src*="challenges.cloudflare.com"], iframe[src*="hcaptcha.com"]',

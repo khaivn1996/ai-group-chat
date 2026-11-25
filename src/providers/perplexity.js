@@ -12,6 +12,7 @@ export default createWebProvider({
     sendButton: 'button[aria-label="Submit"]',
     stopButton: 'button[aria-label*="Stop"], button[data-testid*="stop"]',
     fileInput: 'input[type="file"]',
+    attachmentPreview: 'button[aria-label^="Remove "]', // mỗi tệp đính kèm có 1 nút gỡ
     assistantMessage: '.prose[data-renderer="lm"]',
     captchaMarker: 'iframe[src*="challenges.cloudflare.com"]',
   },

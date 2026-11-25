@@ -15,6 +15,7 @@ export default createWebProvider({
     ].join(', '),
     stopClick: 'button[aria-label="Stop"], button[data-testid="stop-button"]',
     fileInput: 'input[type="file"][aria-label="Attach files"]',
+    attachmentPreview: 'button[aria-label^="Remove "]', // mỗi tệp đính kèm có 1 nút gỡ
     assistantMessage: '[data-chatgpt-search-unit-key$=":assistant"]',
     assistantContent: '[data-markdown-text-style="assistant-message"]',
     captchaMarker: 'iframe[src*="challenges.cloudflare.com"]',
