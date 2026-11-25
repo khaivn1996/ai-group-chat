@@ -19,6 +19,29 @@ function fixFileName(name) {
   return decoded.includes('�') ? name : decoded;
 }
 
+const LOCAL_HOSTS = new Set(['127.0.0.1', 'localhost', '[::1]', '::1']);
+const SESSION_ID_RE = /^[\w-]+$/;
+
+function hostnameOf(value) {
+  try {
+    return new URL(value.includes('://') ? value : `http://${value}`).hostname;
+  } catch {
+    return null;
+  }
+}
+
+/** Chặn DNS rebinding (Host lạ) và gửi chéo trang (Origin lạ) — server chỉ phục vụ máy này. */
+function localOnly(req, res, next) {
+  const host = hostnameOf(req.headers.host ?? '');
+  if (!host || !LOCAL_HOSTS.has(host)) return res.status(403).json({ error: 'Chỉ truy cập từ máy này.' });
+  const origin = req.headers.origin;
+  if (origin && req.method !== 'GET' && req.method !== 'HEAD') {
+    const oh = hostnameOf(origin);
+    if (!oh || !LOCAL_HOSTS.has(oh)) return res.status(403).json({ error: 'Yêu cầu từ trang khác bị từ chối.' });
+  }
+  next();
+}
+
 function parseEnabled(raw) {
   if (!raw) return undefined;
   try {
@@ -40,7 +63,12 @@ export function createApp({ storage, orchestrator, hub, config }) {
   };
   for (const ev of ['status', 'answer', 'round', 'idle', 'progress']) orchestrator.on(ev, broadcast(ev));
 
+  app.use(localOnly);
   app.use(express.json());
+  const checkSessionId = (req, res, next, id) =>
+    SESSION_ID_RE.test(id) ? next() : res.status(400).json({ error: 'Mã phiên không hợp lệ.' });
+  app.param('id', checkSessionId);
+  app.param('sessionId', checkSessionId);
   app.use(express.static(path.join(ROOT_DIR, 'public')));
   app.get('/vendor/marked.js', (req, res) => res.sendFile(path.join(ROOT_DIR, 'node_modules/marked/lib/marked.umd.js')));
   app.get('/vendor/purify.js', (req, res) => res.sendFile(path.join(ROOT_DIR, 'node_modules/dompurify/dist/purify.min.js')));
@@ -87,6 +115,12 @@ export function createApp({ storage, orchestrator, hub, config }) {
   app.post('/api/sessions/:id/retry/:ai', (req, res) => {
     if (config.mode === 'live' && !hub.status().connected) return res.status(503).json({ error: CHROME_MISSING });
     const roundNo = Number(req.body?.round);
+    const session = storage.getSession(req.params.id);
+    const round = session.rounds.find((r) => r.no === roundNo);
+    if (!MEMBERS.some((m) => m.id === req.params.ai) || !round || !round.targets.includes(req.params.ai)) {
+      return res.status(400).json({ error: 'Vòng hoặc AI không hợp lệ.' });
+    }
+    if (orchestrator.busy) throw new BusyError();
     orchestrator.retry(req.params.id, roundNo, req.params.ai).catch((err) => console.error('Lỗi thử lại:', err));
     res.status(202).json({ ok: true });
   });
@@ -113,9 +147,10 @@ export function createApp({ storage, orchestrator, hub, config }) {
 
   app.get('/files/:sessionId/*rest', (req, res, next) => {
     const rest = [].concat(req.params.rest).join('/');
-    const root = storage.sessionDir(req.params.sessionId);
+    const dataRoot = path.resolve(storage.rootDir);
+    const root = path.resolve(storage.sessionDir(req.params.sessionId));
     const target = path.resolve(root, rest);
-    if (!target.startsWith(path.resolve(root) + path.sep)) return res.status(400).json({ error: 'Đường dẫn không hợp lệ.' });
+    if (!root.startsWith(dataRoot + path.sep) || !target.startsWith(root + path.sep)) return res.status(400).json({ error: 'Đường dẫn không hợp lệ.' });
     res.sendFile(target, (err) => err && next(err));
   });
 

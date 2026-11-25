@@ -167,3 +167,68 @@ test('static UI served', async () => {
   equal(r.status, 200);
   match(r.headers.get('content-type'), /javascript/);
 });
+
+import http from 'node:http';
+
+function rawRequest(pathname, { method = 'GET', headers = {}, body } = {}) {
+  const { port } = server.address();
+  return new Promise((resolve, reject) => {
+    const req = http.request({ host: '127.0.0.1', port, path: pathname, method, headers }, (res) => {
+      let data = '';
+      res.on('data', (c) => { data += c; });
+      res.on('end', () => resolve({ status: res.statusCode, body: data }));
+    });
+    req.on('error', reject);
+    if (body) req.write(body);
+    req.end();
+  });
+}
+
+test('files route: encoded slash in session id cannot escape data dir', async () => {
+  await boot();
+  const secret = path.join(path.dirname(storage.rootDir), 'secret.txt');
+  fs.writeFileSync(secret, 'TOP-SECRET');
+  for (const p of ['/files/..%2F/secret.txt', '/files/%2E%2E%2F/secret.txt', '/files/..%5C/secret.txt']) {
+    const r = await rawRequest(p);
+    ok(r.status >= 400, `${p} → ${r.status}`);
+    ok(!r.body.includes('TOP-SECRET'), p);
+  }
+});
+
+test('session id with traversal rejected on api routes', async () => {
+  await boot();
+  const r = await rawRequest('/api/sessions/..%2F..%2Fpackage');
+  ok(r.status === 400 || r.status === 404);
+});
+
+test('foreign Host header rejected (DNS rebinding)', async () => {
+  await boot();
+  const r = await rawRequest('/api/sessions', { headers: { host: 'evil.example:3777' } });
+  equal(r.status, 403);
+  const okLocal = await rawRequest('/api/sessions', { headers: { host: 'localhost:3777' } });
+  equal(okLocal.status, 200);
+});
+
+test('cross-site POST with foreign Origin rejected', async () => {
+  await boot();
+  const s = await newSession();
+  const r = await rawRequest(`/api/sessions/${s.id}/messages`, {
+    method: 'POST',
+    headers: { host: '127.0.0.1', origin: 'https://evil.example', 'content-type': 'application/x-www-form-urlencoded' },
+    body: 'text=hi',
+  });
+  equal(r.status, 403);
+});
+
+test('retry while busy → 409, invalid round/ai → 400', async () => {
+  await boot({ delay: { chatgpt: 300 } });
+  const s = await newSession();
+  await postMessage(s.id, { text: 'a' });
+  const busy = await fetch(`${base}/api/sessions/${s.id}/retry/gemini`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ round: 1 }) });
+  equal(busy.status, 409);
+  await new Promise((r) => setTimeout(r, 450));
+  const badAi = await fetch(`${base}/api/sessions/${s.id}/retry/khong-co`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ round: 1 }) });
+  equal(badAi.status, 400);
+  const badRound = await fetch(`${base}/api/sessions/${s.id}/retry/gemini`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ round: 99 }) });
+  equal(badRound.status, 400);
+});

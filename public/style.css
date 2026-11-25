@@ -123,6 +123,7 @@ button, input, textarea { font: inherit; color: inherit; }
 .ai-head .status.error, .ai-head .status.needs_login, .ai-head .status.captcha { color: var(--danger); }
 .ai-actions { display: flex; gap: 2px; }
 .ai-actions button, .ai-actions a { font-size: 12px; border: 0; background: none; color: var(--muted); cursor: pointer; padding: 4px 6px; border-radius: 6px; text-decoration: none; }
+body.busy .retry-btn { opacity: .4; pointer-events: none; }
 .ai-actions button:hover, .ai-actions a:hover { background: var(--side); color: var(--text); }
 .ai-body { padding: 12px 14px; overflow: auto; overflow-wrap: anywhere; }
 .ai-body:empty::before { content: "…"; color: var(--muted); }

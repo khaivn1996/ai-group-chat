@@ -108,6 +108,7 @@ function setBusy(busy) {
   $('sendBtn').hidden = busy;
   $('stopBtn').hidden = !busy;
   $('synthBtn').disabled = busy;
+  document.body.classList.toggle('busy', busy);
 }
 
 /* ---------- phiên ---------- */
@@ -200,7 +201,7 @@ function renderAnswer(r, ai) {
     md ? el('button', { type: 'button', onclick: (e) => copyText(md, e.target) }, 'Copy') : null,
     a.file ? el('a', { href: fileUrl(a.file), target: '_blank' }, 'Mở .md') : null,
     a.chatUrl && /^https?:/.test(a.chatUrl) ? el('a', { href: a.chatUrl, target: '_blank', title: 'Mở cuộc chat trên web' }, 'Web') : null,
-    RETRYABLE.has(a.status) ? el('button', { type: 'button', onclick: () => retry(r.no, ai) }, 'Thử lại') : null);
+    RETRYABLE.has(a.status) ? el('button', { type: 'button', class: 'retry-btn', onclick: () => retry(r.no, ai) }, 'Thử lại') : null);
 
   return el('article', { class: 'ai-msg', style: `--ai-color:${m.color}`, 'data-ai': ai },
     el('div', { class: 'ai-head' },
@@ -268,6 +269,7 @@ async function send({ forceSynthesis } = {}) {
 }
 
 async function retry(roundNo, ai) {
+  if (state.busy) return showError('Đang có vòng hỏi chưa xong.');
   showError('');
   try {
     await api(`/api/sessions/${encodeURIComponent(state.session.id)}/retry/${ai}`, {
