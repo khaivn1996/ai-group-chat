@@ -1,0 +1,25 @@
+{
+  "name": "ai-group-chat",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "Phòng chat nhóm nhiều AI qua web chat miễn phí",
+  "scripts": {
+    "start": "node src/server.js",
+    "fake": "node src/server.js --fake",
+    "test": "node --test",
+    "chrome": "powershell -ExecutionPolicy Bypass -File scripts/start-chrome.ps1"
+  },
+  "engines": {
+    "node": ">=22"
+  },
+  "dependencies": {
+    "dompurify": "^3.5.0",
+    "express": "^5.3.0",
+    "marked": "^18.3.0",
+    "multer": "^2.5.0",
+    "playwright-core": "^1.65.1",
+    "turndown": "^7.2.5",
+    "turndown-plugin-gfm": "^1.0.2"
+  }
+}

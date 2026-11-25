@@ -1,0 +1,9 @@
+{
+  "port": 3777,
+  "cdpPort": 9222,
+  "mode": "live",
+  "timeoutMs": 300000,
+  "stableMs": 3000,
+  "synthesisAttachThreshold": 30000,
+  "enabled": ["chatgpt", "gemini", "claude", "perplexity"]
+}
