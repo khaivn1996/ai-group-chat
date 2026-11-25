@@ -6,16 +6,18 @@ import path from 'node:path';
  * def = {
  *   id, newChatUrl,
  *   selectors: {
- *     input,               // ô nhập (thường là contenteditable)
- *     sendButton,          // nút gửi
- *     stopButton,          // nút dừng — chỉ hiện khi AI đang sinh câu trả lời
- *     fileInput?,          // <input type=file> (nếu trang có sẵn trong DOM)
+ *     input,               // ô nhập (thường là contenteditable) — chỉ lấy phần tử đang hiện
+ *     sendButton,          // nút gửi; không có thì nhấn Enter
+ *     stopButton,          // CSS (có thể nhiều selector cách nhau dấu phẩy): hiện = AI đang sinh câu trả lời
+ *     fileInput?,          // <input type=file> có sẵn trong DOM
  *     attachmentPreview?,  // phần tử xem trước tệp đã đính kèm
  *     assistantMessage,    // mỗi tin nhắn trả lời của AI
- *     assistantContent?,   // phần nội dung bên trong tin nhắn (bỏ nút, avatar…)
+ *     assistantContent?,   // phần nội dung bên trong tin nhắn (có thể nhiều khối → nối lại)
  *     loginMarker?,        // có mặt = chưa đăng nhập
  *     captchaMarker?,      // có mặt = đang bị Cloudflare/captcha chặn
  *   },
+ *   minStableMs?,          // khoảng "đứng yên" tối thiểu riêng cho trang (khi không chắc nút dừng)
+ *   setFiles?: async (page, paths) => void, // tự đưa tệp vào trang (ưu tiên hơn fileInput/openFilePicker)
  *   openFilePicker?: async (page) => void,  // bấm nút để mở hộp chọn tệp (khi không có fileInput)
  *   isGenerating?: async (page) => boolean,  // ghi đè cách nhận biết "đang sinh"
  * }
@@ -24,11 +26,12 @@ import path from 'node:path';
 const STATE = new WeakMap(); // page → { n0 }
 
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+const visibleLoc = (page, selector) => page.locator(`${selector} >> visible=true`);
 
-async function visible(page, selector) {
+export async function anyVisible(page, selector) {
   if (!selector) return false;
   try {
-    return await page.locator(selector).first().isVisible();
+    return (await visibleLoc(page, selector).count()) > 0;
   } catch {
     return false;
   }
@@ -58,7 +61,21 @@ export function createWebProvider(def) {
 
   async function isGenerating(page) {
     if (def.isGenerating) return def.isGenerating(page);
-    return visible(page, s.stopButton);
+    return anyVisible(page, s.stopButton);
+  }
+
+  async function clickSend(page) {
+    if (!s.sendButton) return page.keyboard.press('Enter');
+    const button = visibleLoc(page, s.sendButton).first();
+    // nút gửi thường chỉ hiện sau khi gõ chữ
+    const appearBy = Date.now() + 2000;
+    while (Date.now() < appearBy && (await button.count()) === 0) await sleep(200);
+    if ((await button.count()) === 0) return page.keyboard.press('Enter');
+    // có nút nhưng còn khoá (đang tải tệp lên) → chờ tối đa 60s
+    const enabledBy = Date.now() + 60000;
+    while (Date.now() < enabledBy && !(await button.isEnabled().catch(() => false))) await sleep(300);
+    if (await button.isEnabled().catch(() => false)) return button.click();
+    return page.keyboard.press('Enter');
   }
 
   return {
@@ -69,16 +86,16 @@ export function createWebProvider(def) {
       const target = chatUrl || def.newChatUrl;
       await page.goto(target, { waitUntil: 'domcontentloaded', timeout: 60000 });
       const waitFor = [s.input, s.loginMarker, s.captchaMarker].filter(Boolean).join(', ');
-      await page.locator(waitFor).first().waitFor({ state: 'attached', timeout: 30000 }).catch(() => {});
-      await sleep(500);
+      await visibleLoc(page, waitFor).first().waitFor({ state: 'attached', timeout: 30000 }).catch(() => {});
+      await sleep(800);
     },
 
     async checkState(page) {
-      if (await visible(page, s.captchaMarker)) return 'captcha';
+      if (await anyVisible(page, s.captchaMarker)) return 'captcha';
       const title = await page.title().catch(() => '');
       if (/just a moment|một chút|verify you are human/i.test(title)) return 'captcha';
-      if (await visible(page, s.loginMarker)) return 'needs_login';
-      if ((await count(page, s.input)) === 0) return 'needs_login';
+      if (await anyVisible(page, s.loginMarker)) return 'needs_login';
+      if (!(await anyVisible(page, s.input))) return 'needs_login';
       return 'ok';
     },
 
@@ -86,7 +103,9 @@ export function createWebProvider(def) {
       const names = paths.map((p) => path.basename(p));
       try {
         const before = s.attachmentPreview ? await count(page, s.attachmentPreview) : 0;
-        if (s.fileInput && (await count(page, s.fileInput)) > 0) {
+        if (def.setFiles) {
+          await def.setFiles(page, paths);
+        } else if (s.fileInput && (await count(page, s.fileInput)) > 0) {
           await page.locator(s.fileInput).first().setInputFiles(paths);
         } else if (def.openFilePicker) {
           const [chooser] = await Promise.all([page.waitForEvent('filechooser', { timeout: 15000 }), def.openFilePicker(page)]);
@@ -98,7 +117,7 @@ export function createWebProvider(def) {
           const deadline = Date.now() + 20000;
           while (Date.now() < deadline && (await count(page, s.attachmentPreview)) < before + paths.length) await sleep(300);
           if ((await count(page, s.attachmentPreview)) < before + paths.length) {
-            // không đủ preview: coi những tệp không thấy tên trên trang là bị từ chối
+            // không đủ preview: tệp không thấy tên trên trang coi là bị từ chối
             // (ảnh thường không hiện tên → nếu không xác định được thì báo cả nhóm tệp)
             const text = await page.locator('body').innerText().catch(() => '');
             const failed = names.filter((n) => !text.includes(n));
@@ -115,26 +134,19 @@ export function createWebProvider(def) {
 
     async send(page, text) {
       STATE.set(page, { n0: await count(page, s.assistantMessage) });
-      const input = page.locator(s.input).first();
+      const input = visibleLoc(page, s.input).first();
       await input.click();
       await page.keyboard.press('Control+A');
       await page.keyboard.press('Delete');
       if (def.fillInput) await def.fillInput(page, text);
       else await page.keyboard.insertText(text);
-
-      // chờ nút gửi bật (tệp đang tải lên thì nút còn bị khoá)
-      const button = page.locator(s.sendButton).first();
-      const deadline = Date.now() + 60000;
-      while (Date.now() < deadline) {
-        if ((await button.count()) && (await button.isEnabled().catch(() => false)) && (await button.isVisible().catch(() => false))) break;
-        await sleep(300);
-      }
-      if ((await button.count()) && (await button.isEnabled().catch(() => false))) await button.click();
-      else await page.keyboard.press('Enter');
+      await sleep(300);
+      await clickSend(page);
     },
 
     async waitForDone(page, { timeoutMs = 300000, stableMs = 3000, signal, onProgress } = {}) {
       const { n0 } = STATE.get(page) ?? { n0: 0 };
+      const stableWindow = Math.max(stableMs, def.minStableMs ?? 0);
       const deadline = Date.now() + timeoutMs;
       const stopped = () => signal?.aborted || Date.now() >= deadline;
 
@@ -147,7 +159,7 @@ export function createWebProvider(def) {
         await sleep(300);
       }
 
-      // 2) chờ hết sinh + nội dung đứng yên stableMs
+      // 2) chờ hết sinh + nội dung đứng yên đủ lâu
       let prev = null;
       let stableSince = Date.now();
       for (;;) {
@@ -160,7 +172,7 @@ export function createWebProvider(def) {
           stableSince = Date.now();
           onProgress?.(text.length);
         }
-        if (!gen && newMessage && text && Date.now() - stableSince >= stableMs) return { timedOut: false };
+        if (!gen && newMessage && text && Date.now() - stableSince >= stableWindow) return { timedOut: false };
         await sleep(400);
       }
     },
@@ -169,8 +181,12 @@ export function createWebProvider(def) {
       if ((await count(page, s.assistantMessage)) === 0) return '';
       const msg = lastMessage(page);
       if (s.assistantContent) {
-        const content = msg.locator(s.assistantContent);
-        if (await content.count()) return content.last().innerHTML();
+        const parts = await msg.locator(s.assistantContent).evaluateAll((els) => {
+          // bỏ khối lồng trong khối khác để không lặp nội dung
+          const top = els.filter((e) => !els.some((o) => o !== e && o.contains(e)));
+          return top.map((e) => e.innerHTML);
+        });
+        if (parts.length) return parts.join('\n');
       }
       return msg.innerHTML();
     },

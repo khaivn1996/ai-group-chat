@@ -34,7 +34,12 @@ $chromeArgs = @(
   '--remote-debugging-address=127.0.0.1',
   "--user-data-dir=$profileDir",
   '--no-first-run',
-  '--no-default-browser-check'
+  '--no-default-browser-check',
+  # giữ tab nền chạy bình thường (AI vẫn trả lời khi tab không được xem)
+  '--disable-background-timer-throttling',
+  '--disable-backgrounding-occluded-windows',
+  '--disable-renderer-backgrounding',
+  '--disable-features=IntensiveWakeUpThrottling,CalculateNativeWinOcclusion'
 ) + $urls
 
 Start-Process -FilePath $chrome -ArgumentList $chromeArgs | Out-Null

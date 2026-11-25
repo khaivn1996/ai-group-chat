@@ -24,13 +24,23 @@ const MOCK = `<!doctype html><meta charset="utf-8"><body>
   const pauseMs = Number(params.get('pause') || 0);
   const login = params.get('login') === '1';
   if (login) document.getElementById('input').remove();
+  if (params.get('hiddenInput') === '1') {
+    const h = document.createElement('div'); h.id = 'input-hidden'; h.className = 'ed'; h.setAttribute('contenteditable', 'true'); h.style.display = 'none';
+    document.body.prepend(h);
+  }
+  document.getElementById('input')?.classList.add('ed');
+  if (params.get('noSend') === '1') {
+    document.getElementById('send').remove();
+    document.getElementById('input').addEventListener('keydown', (e) => { if (e.key === 'Enter') { e.preventDefault(); window.__go(); } });
+  }
+  const multi = params.get('multi') === '1';
   document.getElementById('file').addEventListener('change', (e) => {
     for (const f of e.target.files) {
       const d = document.createElement('div'); d.className = 'preview'; d.textContent = f.name;
       document.getElementById('previews').append(d);
     }
   });
-  document.getElementById('send').addEventListener('click', async () => {
+  window.__go = async () => {
     const q = document.getElementById('input').innerText;
     document.getElementById('input').innerHTML = '';
     const msg = document.createElement('div'); msg.className = 'assistant';
@@ -44,8 +54,10 @@ const MOCK = `<!doctype html><meta charset="utf-8"><body>
       msg.querySelector('.content').innerHTML = '<p>' + words.slice(0, i + 1).join(' ') + '</p>';
     }
     msg.querySelector('.content').innerHTML += '<table><tr><th>A</th></tr><tr><td>1</td></tr></table>';
+    if (multi) { const extra = document.createElement('div'); extra.className = 'content'; extra.innerHTML = '<p>Khối thứ hai</p>'; msg.append(extra); }
     stop.remove();
-  });
+  };
+  document.getElementById('send')?.addEventListener('click', () => window.__go());
 </script></body>`;
 
 let browser;
@@ -56,7 +68,7 @@ const def = {
   id: 'mock',
   newChatUrl: '',
   selectors: {
-    input: '#input',
+    input: '.ed',
     sendButton: '#send',
     stopButton: '#stop',
     fileInput: '#file',
@@ -135,4 +147,54 @@ test('attach uses file input and reports no failures', { skip: !CHROME }, async 
 test('missing input → needs_login', { skip: !CHROME }, async () => {
   const { page, provider } = await openMock('?login=1');
   equal(await provider.checkState(page), 'needs_login');
+});
+
+test('hidden duplicate input is skipped', { skip: !CHROME }, async () => {
+  const { page, provider } = await openMock('?hiddenInput=1');
+  await provider.send(page, 'Ẩn');
+  await provider.waitForDone(page, { timeoutMs: 10000, stableMs: 300 });
+  match(await provider.extract(page), /Trả lời cho: Ẩn/);
+});
+
+test('no send button → Enter fallback, quickly', { skip: !CHROME }, async () => {
+  const { page, provider } = await openMock('?noSend=1');
+  const t0 = Date.now();
+  await provider.send(page, 'Enter');
+  ok(Date.now() - t0 < 8000);
+  await provider.waitForDone(page, { timeoutMs: 10000, stableMs: 300 });
+  match(await provider.extract(page), /Trả lời cho: Enter/);
+});
+
+test('extract joins all content blocks of the last message', { skip: !CHROME }, async () => {
+  const { page, provider } = await openMock('?multi=1');
+  await provider.send(page, 'Nhiều khối');
+  await provider.waitForDone(page, { timeoutMs: 10000, stableMs: 300 });
+  const html = await provider.extract(page);
+  match(html, /Trả lời cho: Nhiều khối/);
+  match(html, /Khối thứ hai/);
+});
+
+test('minStableMs from def raises the stable window', { skip: !CHROME }, async () => {
+  const page = await browser.newPage();
+  const provider = createWebProvider({ ...def, newChatUrl: `${mockUrl}?pause=1200`, selectors: { ...def.selectors, stopButton: '#nope' }, minStableMs: 2000 });
+  await provider.ensureChat(page, null);
+  await provider.send(page, 'Không có nút dừng');
+  await provider.waitForDone(page, { timeoutMs: 15000, stableMs: 100 });
+  match(await provider.extract(page), /một hai ba bốn năm/);
+});
+
+test('def.setFiles hook is used for attachments', { skip: !CHROME }, async () => {
+  const page = await browser.newPage();
+  let called = 0;
+  const provider = createWebProvider({
+    ...def,
+    newChatUrl: mockUrl,
+    selectors: { ...def.selectors, fileInput: undefined },
+    async setFiles(p, paths) { called++; await p.locator('#file').setInputFiles(paths); },
+  });
+  await provider.ensureChat(page, null);
+  const f = path.join(mockDir, 'hook.pdf');
+  fs.writeFileSync(f, 'x');
+  deepEqual(await provider.attach(page, [f]), { failed: [] });
+  equal(called, 1);
 });
