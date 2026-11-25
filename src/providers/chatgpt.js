@@ -13,6 +13,7 @@ export default createWebProvider({
       'button[data-testid="stop-button"]',
       '[data-talvt-turn-state]:not([data-talvt-turn-state="complete"])',
     ].join(', '),
+    stopClick: 'button[aria-label="Stop"], button[data-testid="stop-button"]',
     fileInput: 'input[type="file"][aria-label="Attach files"]',
     assistantMessage: '[data-chatgpt-search-unit-key$=":assistant"]',
     assistantContent: '[data-markdown-text-style="assistant-message"]',

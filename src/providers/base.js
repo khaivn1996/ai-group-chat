@@ -9,6 +9,7 @@ import path from 'node:path';
  *     input,               // ô nhập (thường là contenteditable) — chỉ lấy phần tử đang hiện
  *     sendButton,          // nút gửi; không có thì nhấn Enter
  *     stopButton,          // CSS (có thể nhiều selector cách nhau dấu phẩy): hiện = AI đang sinh câu trả lời
+ *     stopClick?,          // nút bấm để dừng AI (mặc định = stopButton)
  *     fileInput?,          // <input type=file> có sẵn trong DOM
  *     attachmentPreview?,  // phần tử xem trước tệp đã đính kèm
  *     assistantMessage,    // mỗi tin nhắn trả lời của AI
@@ -62,6 +63,21 @@ export function createWebProvider(def) {
   async function isGenerating(page) {
     if (def.isGenerating) return def.isGenerating(page);
     return anyVisible(page, s.stopButton);
+  }
+
+  function assertAlive(page) {
+    if (page.isClosed()) throw new Error('Tab của AI đã bị đóng');
+    const browser = page.context().browser();
+    if (browser && !browser.isConnected()) throw new Error('Chrome đã đóng');
+  }
+
+  /** Bấm nút dừng của trang (nếu đang sinh) và chờ trang ngừng hẳn. */
+  async function stop(page) {
+    if (page.isClosed()) return;
+    const button = visibleLoc(page, s.stopClick ?? s.stopButton).first();
+    if ((await button.count().catch(() => 0)) > 0) await button.click({ timeout: 3000 }).catch(() => {});
+    const until = Date.now() + 10000;
+    while (Date.now() < until && !page.isClosed() && (await isGenerating(page))) await sleep(300);
   }
 
   async function clickSend(page) {
@@ -132,7 +148,11 @@ export function createWebProvider(def) {
       }
     },
 
+    stop,
+
     async send(page, text) {
+      // trang vẫn đang trả lời câu trước (vd. lần trước bị dừng/quá giờ) → dừng hẳn rồi mới gửi
+      if (await isGenerating(page)) await stop(page);
       STATE.set(page, { n0: await count(page, s.assistantMessage) });
       const input = visibleLoc(page, s.input).first();
       await input.click();
@@ -153,6 +173,7 @@ export function createWebProvider(def) {
       // 1) chờ AI bắt đầu trả lời
       const startDeadline = Math.min(deadline, Date.now() + 60000);
       for (;;) {
+        assertAlive(page);
         if (stopped()) return { timedOut: true };
         if ((await count(page, s.assistantMessage)) > n0 || (await isGenerating(page))) break;
         if (Date.now() >= startDeadline) throw new Error('Không thấy AI bắt đầu trả lời');
@@ -163,6 +184,7 @@ export function createWebProvider(def) {
       let prev = null;
       let stableSince = Date.now();
       for (;;) {
+        assertAlive(page);
         if (stopped()) return { timedOut: true };
         const gen = await isGenerating(page);
         const newMessage = (await count(page, s.assistantMessage)) > n0;
@@ -178,7 +200,9 @@ export function createWebProvider(def) {
     },
 
     async extract(page) {
-      if ((await count(page, s.assistantMessage)) === 0) return '';
+      // chỉ lấy câu trả lời MỚI (sau lần gửi gần nhất), tránh lưu nhầm câu trả lời cũ
+      const n0 = STATE.get(page)?.n0 ?? 0;
+      if ((await count(page, s.assistantMessage)) <= n0) return '';
       const msg = lastMessage(page);
       if (s.assistantContent) {
         const parts = await msg.locator(s.assistantContent).evaluateAll((els) => {

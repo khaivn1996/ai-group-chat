@@ -138,6 +138,8 @@ export class Orchestrator extends EventEmitter {
         onProgress: (chars) => this.emit('progress', { sessionId, round: round.no, ai, chars }),
       });
       const status = !timedOut ? 'done' : runSignal.aborted ? 'cancelled' : 'timeout';
+      // hết giờ / bị huỷ: bấm Dừng trên trang để lần gửi sau không bị kẹt
+      if (timedOut) await provider.stop?.(page).catch(() => {});
       let html = '';
       try {
         html = await provider.extract(page);

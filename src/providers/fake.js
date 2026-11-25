@@ -18,6 +18,10 @@ export function createFakeProvider(id, opts = {}) {
     sent: [],
     attached: [],
     ensured: [],
+    stopped: 0,
+    async stop() {
+      provider.stopped++;
+    },
     async ensureChat(page, chatUrl) {
       provider.ensured.push(chatUrl);
       page.lastText = '';
@@ -47,7 +51,7 @@ export function createFakeProvider(id, opts = {}) {
       return { timedOut: Boolean(signal?.aborted) };
     },
     async extract(page) {
-      if (provider.opts.hang) return `<p>${id}: partial</p>`;
+      if (provider.opts.hang) return provider.opts.partial ?? `<p>${id}: partial</p>`;
       const reply = provider.opts.reply ?? ((text) => `<p>${id}: ${text}</p>`);
       return reply(page.lastText);
     },

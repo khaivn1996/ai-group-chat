@@ -135,3 +135,27 @@ test('follow-up reuses saved chat url', async () => {
   deepEqual(providers.gemini.ensured, [null, 'fake://gemini/chat']);
   equal(storage.getSession(sid).rounds[1].targets.length, 1);
 });
+
+test('timeout and cancel press the site stop button', async () => {
+  const { orch, providers } = make({ claude: { hang: true } }, { timeoutMs: 200 });
+  await orch.run(sid, { text: 'q' });
+  equal(providers.claude.stopped, 1);
+  equal(providers.chatgpt.stopped, 0);
+  const p = orch.run(sid, { text: '@perplexity q2' });
+  providers.perplexity.opts.hang = true;
+  setTimeout(() => orch.cancel(), 100);
+  await p;
+  equal(providers.perplexity.stopped, 1);
+});
+
+test('round with empty extract after cancel stores empty answer, not stale text', async () => {
+  const { orch, providers } = make();
+  await orch.run(sid, { text: 'q1' });
+  providers.chatgpt.opts.hang = true;
+  providers.chatgpt.opts.partial = '';
+  const p = orch.run(sid, { text: '@gpt q2' });
+  setTimeout(() => orch.cancel(), 100);
+  await p;
+  equal(storage.getSession(sid).rounds[1].answers.chatgpt.status, 'cancelled');
+  equal(storage.readAnswerBody(sid, 2, 'chatgpt'), '');
+});

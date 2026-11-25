@@ -1,5 +1,5 @@
 import { test, before, after } from 'node:test';
-import { equal, match, deepEqual, ok } from 'node:assert/strict';
+import { equal, match, deepEqual, ok, rejects } from 'node:assert/strict';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
@@ -40,22 +40,33 @@ const MOCK = `<!doctype html><meta charset="utf-8"><body>
       document.getElementById('previews').append(d);
     }
   });
+  const startDelay = Number(params.get('startDelay') || 0);
+  let generating = false;
+  let cancelled = false;
+  let gen = 0;
   window.__go = async () => {
+    if (generating) return; // như trang thật: đang trả lời thì không gửi được
+    generating = true;
+    cancelled = false;
+    const my = ++gen;
     const q = document.getElementById('input').innerText;
     document.getElementById('input').innerHTML = '';
+    const stop = document.createElement('button'); stop.id = 'stop'; stop.textContent = 'Stop';
+    stop.addEventListener('click', () => { cancelled = true; generating = false; stop.remove(); });
+    document.body.append(stop);
+    await new Promise(r => setTimeout(r, startDelay));
     const msg = document.createElement('div'); msg.className = 'assistant';
     msg.innerHTML = '<div class="content"></div>';
     document.getElementById('log').append(msg);
-    const stop = document.createElement('button'); stop.id = 'stop'; stop.textContent = 'Stop';
-    document.body.append(stop);
     const words = ('Trả lời cho: ' + q + ' — một hai ba bốn năm').split(' ');
     for (let i = 0; i < words.length; i++) {
       await new Promise(r => setTimeout(r, i === 3 ? pauseMs : 60));
+      if (cancelled || gen !== my) break;
       msg.querySelector('.content').innerHTML = '<p>' + words.slice(0, i + 1).join(' ') + '</p>';
     }
-    msg.querySelector('.content').innerHTML += '<table><tr><th>A</th></tr><tr><td>1</td></tr></table>';
+    if (!cancelled && gen === my) msg.querySelector('.content').innerHTML += '<table><tr><th>A</th></tr><tr><td>1</td></tr></table>';
     if (multi) { const extra = document.createElement('div'); extra.className = 'content'; extra.innerHTML = '<p>Khối thứ hai</p>'; msg.append(extra); }
-    stop.remove();
+    if (gen === my) { stop.remove(); generating = false; }
   };
   document.getElementById('send')?.addEventListener('click', () => window.__go());
 </script></body>`;
@@ -197,4 +208,41 @@ test('def.setFiles hook is used for attachments', { skip: !CHROME }, async () =>
   fs.writeFileSync(f, 'x');
   deepEqual(await provider.attach(page, [f]), { failed: [] });
   equal(called, 1);
+});
+
+test('extract returns empty when the new reply has not appeared yet', { skip: !CHROME }, async () => {
+  const { page, provider } = await openMock('?startDelay=1500');
+  await provider.send(page, 'Câu A');
+  await provider.waitForDone(page, { timeoutMs: 15000, stableMs: 300 });
+  await provider.send(page, 'Câu B');
+  equal(await provider.extract(page), '');
+});
+
+test('stop() clicks the site stop button and ends generation', { skip: !CHROME }, async () => {
+  const { page, provider } = await openMock('?pause=8000');
+  await provider.send(page, 'Dừng');
+  const r = await provider.waitForDone(page, { timeoutMs: 800, stableMs: 300 });
+  equal(r.timedOut, true);
+  await provider.stop(page);
+  await page.waitForTimeout(300);
+  equal(await page.locator('#stop').count(), 0);
+});
+
+test('send while previous reply still generating stops it first', { skip: !CHROME }, async () => {
+  const { page, provider } = await openMock('?pause=8000');
+  await provider.send(page, 'Cũ');
+  await page.waitForTimeout(500);
+  await provider.send(page, 'Mới');
+  const r = await provider.waitForDone(page, { timeoutMs: 20000, stableMs: 300 });
+  equal(r.timedOut, false);
+  match(await provider.extract(page), /Trả lời cho: Mới/);
+});
+
+test('closed tab → waitForDone throws quickly instead of waiting for timeout', { skip: !CHROME }, async () => {
+  const { page, provider } = await openMock('?pause=8000');
+  await provider.send(page, 'Đóng tab');
+  setTimeout(() => page.close(), 400);
+  const t0 = Date.now();
+  await rejects(provider.waitForDone(page, { timeoutMs: 30000, stableMs: 300 }), /đóng/);
+  ok(Date.now() - t0 < 5000);
 });

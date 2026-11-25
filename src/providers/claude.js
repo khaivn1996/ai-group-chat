@@ -9,6 +9,7 @@ export default createWebProvider({
     input: '[data-testid="chat-input"]',
     sendButton: '[data-testid="chat-input-send"]',
     stopButton: '[data-testid="chat-input-stop"], [data-testid="assistant-message"][data-is-streaming="true"]',
+    stopClick: '[data-testid="chat-input-stop"]',
     fileInput: 'input[data-testid="file-upload"]',
     assistantMessage: '[data-testid="assistant-message"]',
     assistantContent: '.standard-markdown',
