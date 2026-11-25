@@ -96,12 +96,19 @@ export class Storage {
       .sort((a, b) => (a.createdAt < b.createdAt ? 1 : a.createdAt > b.createdAt ? -1 : 0));
   }
 
-  addRound(id, { question, mode = 'ask', synthesizer = null, targets = [] }) {
+  nextRoundNo(id) {
+    return this.getSession(id).rounds.length + 1;
+  }
+
+  /** `prompt` = nội dung thực gửi cho AI, `extraFiles` = tệp hệ thống đính kèm (all-answers.md) — dùng khi Thử lại. */
+  addRound(id, { question, mode = 'ask', synthesizer = null, targets = [], prompt = null, extraFiles = [] }) {
     const session = this.getSession(id);
     const no = session.rounds.length + 1;
     const round = {
       no,
       question: question ?? '',
+      prompt: prompt ?? question ?? '',
+      extraFiles,
       attachments: [],
       mode,
       synthesizer,
