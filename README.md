@@ -23,9 +23,27 @@ npm install
 npm start
 ```
 
-Rồi mở <http://127.0.0.1:3777>. Server tự mở Chrome của công cụ ở **chế độ ẩn**, không có cửa sổ hay tab nào hiện lên.
+Lệnh sẽ hỏi chạy kiểu nào:
 
-**Lần đầu (hoặc khi bị đăng xuất / gặp captcha):** bấm **Hiện cửa sổ** ở cột trái, ngay dưới danh sách thành viên. Cửa sổ Chrome sẽ mở 4 trang. Đăng nhập hoặc xác minh xong thì bấm **Ẩn Chrome** để chạy ngầm lại. Thông tin đăng nhập được lưu ở thư mục `.chrome-profile`.
+- **[1] Chạy ngầm ở khay hệ thống** (nhấn Enter là chọn cái này). Server chạy ngầm, biểu tượng 4 chấm màu hiện ở góc phải thanh taskbar, trình duyệt tự mở <http://127.0.0.1:3777>. Lúc này **đóng cửa sổ cmd cũng không sao**.
+- **[2] Chạy ngay trong cửa sổ này**: như trước, đóng cửa sổ là tắt server.
+
+Bỏ qua câu hỏi: `npm run tray` (khay hệ thống) hoặc `npm run server` (chạy trong cửa sổ). Gõ `npm start` khi đã chạy rồi thì chỉ mở lại trang chat, không chạy thêm bản thứ hai.
+
+**Biểu tượng ở khay hệ thống:**
+
+- Nhấp đúp: mở trang chat.
+- Chuột phải:
+  - **Hiện cửa sổ Chrome** / **Ẩn Chrome**: dùng khi cần đăng nhập hoặc giải captcha.
+  - **Mở thư mục dữ liệu**: mở thư mục chứa các file `.md`.
+  - **Xem nhật ký server**: mở `data/logs/server.log`.
+  - **Khởi động lại server**.
+  - **Thoát**: tắt cả server lẫn Chrome chạy ẩn.
+- Nếu server dừng bất thường, biểu tượng sẽ hiện thông báo.
+
+Server tự mở Chrome của công cụ ở **chế độ ẩn**, không có cửa sổ hay tab nào hiện lên.
+
+**Lần đầu (hoặc khi bị đăng xuất / gặp captcha):** bấm **Hiện cửa sổ** ở cột trái trang chat, ngay dưới danh sách thành viên, hoặc dùng menu ở khay hệ thống. Cửa sổ Chrome sẽ mở 4 trang. Đăng nhập hoặc xác minh xong thì bấm **Ẩn Chrome** để chạy ngầm lại. Thông tin đăng nhập được lưu ở thư mục `.chrome-profile`.
 
 Cũng có thể đổi chế độ bằng lệnh: `npm run chrome:show` (hiện cửa sổ) và `npm run chrome` (chạy ẩn).
 
@@ -52,7 +70,7 @@ Muốn thử giao diện mà không cần Chrome/AI thật: `npm run fake` (các
 - **Cần đăng nhập trong cửa sổ Chrome**: phiên đăng nhập của trang đó đã hết. Bấm **Hiện cửa sổ**, đăng nhập lại, bấm **Ẩn Chrome** rồi bấm **Thử lại**.
 - **Cần xác minh trong cửa sổ Chrome**: trang hiện captcha. Bấm **Hiện cửa sổ**, tự xác minh, bấm **Ẩn Chrome** rồi bấm **Thử lại**.
 - **Quá thời gian**: AI trả lời quá 5 phút. Phần đã có vẫn được lưu.
-- Cột trái báo **Chưa kết nối Chrome**: chạy `npm run chrome` hoặc khởi động lại `npm start`.
+- Cột trái báo **Chưa kết nối Chrome**: chuột phải biểu tượng khay → **Khởi động lại server**, hoặc chạy `npm run chrome`.
 
 ## Dữ liệu lưu ở đâu
 

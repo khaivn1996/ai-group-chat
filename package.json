@@ -5,7 +5,9 @@
   "type": "module",
   "description": "Phòng chat nhóm nhiều AI qua web chat miễn phí",
   "scripts": {
-    "start": "node src/server.js",
+    "start": "node scripts/start.js",
+    "tray": "node scripts/start.js --tray",
+    "server": "node src/server.js",
     "fake": "node src/server.js --fake",
     "test": "node --test",
     "chrome": "node scripts/chrome.js",
