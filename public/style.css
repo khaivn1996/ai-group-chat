@@ -144,7 +144,10 @@ body.busy .retry-btn { opacity: .4; pointer-events: none; }
 .composer { border-top: 1px solid var(--border); background: var(--panel); padding: 10px 16px 14px; }
 .composer-row { display: flex; align-items: flex-end; gap: 8px; }
 .input-wrap { flex: 1; position: relative; min-width: 0; }
-textarea { width: 100%; resize: none; max-height: 200px; border: 1px solid var(--border); border-radius: 12px; padding: 9px 12px; background: var(--bg); outline: none; }
+textarea { display: block; width: 100%; resize: none; max-height: 200px; border: 1px solid var(--border); border-radius: 12px; padding: 9px 12px; line-height: 22px; background: var(--bg); outline: none; }
+/* mọi thành phần trên hàng nhập cao đúng 42px (= 1 dòng của ô nhập) để thẳng hàng */
+.composer-row > .btn, .composer-row .synth-wrap > .btn { height: 42px; display: inline-flex; align-items: center; }
+.composer-row > .icon-btn { height: 42px; width: 42px; display: inline-flex; align-items: center; justify-content: center; flex: none; }
 textarea:focus { border-color: var(--primary); }
 .attachments { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 8px; }
 .attachments:empty { display: none; }
