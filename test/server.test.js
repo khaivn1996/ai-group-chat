@@ -232,3 +232,45 @@ test('retry while busy → 409, invalid round/ai → 400', async () => {
   const badRound = await fetch(`${base}/api/sessions/${s.id}/retry/gemini`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ round: 99 }) });
   equal(badRound.status, 400);
 });
+
+function fakeChrome() {
+  const calls = [];
+  let mode = 'hidden';
+  return { calls, mode: () => mode, async setMode(show) { calls.push(show); mode = show ? 'shown' : 'hidden'; } };
+}
+
+async function bootWithChrome(chrome, opts = {}) {
+  storage = new Storage(fs.mkdtempSync(path.join(os.tmpdir(), 'srv-')));
+  const config = { mode: 'live', timeoutMs: 5000, stableMs: 10, synthesisAttachThreshold: 30000, enabled: all };
+  const providers = Object.fromEntries(all.map((id) => [id, createFakeProvider(id, { delayMs: opts.delay ?? 30 })]));
+  const hub = createFakeHub();
+  const orchestrator = new Orchestrator({ storage, providers, hub, config });
+  const app = createApp({ storage, orchestrator, hub, config, chrome });
+  await new Promise((resolve) => { server = app.listen(0, '127.0.0.1', resolve); });
+  base = `http://127.0.0.1:${server.address().port}`;
+}
+
+test('status reports chrome window mode', async () => {
+  await bootWithChrome(fakeChrome());
+  equal((await (await fetch(`${base}/api/status`)).json()).chrome.mode, 'hidden');
+});
+
+test('POST /api/chrome switches mode', async () => {
+  const chrome = fakeChrome();
+  await bootWithChrome(chrome);
+  const r = await fetch(`${base}/api/chrome`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ show: true }) });
+  equal(r.status, 200);
+  equal((await r.json()).mode, 'shown');
+  deepEqual(chrome.calls, [true]);
+});
+
+test('POST /api/chrome while a round runs → 409', async () => {
+  const chrome = fakeChrome();
+  await bootWithChrome(chrome, { delay: 300 });
+  const s = await newSession();
+  await postMessage(s.id, { text: 'a' });
+  const r = await fetch(`${base}/api/chrome`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ show: true }) });
+  equal(r.status, 409);
+  deepEqual(chrome.calls, []);
+  await new Promise((res) => setTimeout(res, 400));
+});

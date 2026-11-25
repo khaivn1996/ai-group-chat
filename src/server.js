@@ -52,7 +52,7 @@ function parseEnabled(raw) {
   }
 }
 
-export function createApp({ storage, orchestrator, hub, config }) {
+export function createApp({ storage, orchestrator, hub, config, chrome = null }) {
   const app = express();
   const upload = multer({ dest: os.tmpdir(), limits: { fileSize: 50 * 1024 * 1024 } });
   const clients = new Set();
@@ -78,7 +78,7 @@ export function createApp({ storage, orchestrator, hub, config }) {
   });
 
   app.get('/api/status', (req, res) => {
-    res.json({ mode: config.mode, chrome: hub.status(), busy: orchestrator.busy });
+    res.json({ mode: config.mode, chrome: { ...hub.status(), mode: chrome?.mode() ?? null }, busy: orchestrator.busy });
   });
 
   app.get('/api/sessions', (req, res) => res.json(storage.listSessions()));
@@ -123,6 +123,14 @@ export function createApp({ storage, orchestrator, hub, config }) {
     if (orchestrator.busy) throw new BusyError();
     orchestrator.retry(req.params.id, roundNo, req.params.ai).catch((err) => console.error('Lỗi thử lại:', err));
     res.status(202).json({ ok: true });
+  });
+
+  // Ẩn / hiện cửa sổ Chrome của công cụ (hiện để đăng nhập hoặc giải captcha)
+  app.post('/api/chrome', async (req, res) => {
+    if (!chrome) return res.status(400).json({ error: 'Chế độ thử không dùng Chrome.' });
+    if (orchestrator.busy) throw new BusyError();
+    await chrome.setMode(Boolean(req.body?.show));
+    res.json({ mode: chrome.mode() });
   });
 
   app.post('/api/cancel', (req, res) => {
@@ -174,16 +182,35 @@ async function main() {
   const { getProviders } = await import('./providers/index.js');
   const providers = await getProviders(config.mode);
   let hub;
+  let chrome = null;
   if (config.mode === 'fake') {
     const { createFakeHub } = await import('./providers/fake.js');
     hub = createFakeHub();
   } else {
     const { BrowserHub } = await import('./browser.js');
+    const { launchChrome, readMode, cdpRunning } = await import('./chrome.js');
+    const profileDir = path.join(ROOT_DIR, '.chrome-profile');
     hub = new BrowserHub({ cdpPort: config.cdpPort });
-    hub.connect();
+    chrome = {
+      mode: () => readMode(profileDir),
+      async setMode(show) {
+        await launchChrome({ port: config.cdpPort, profileDir, show });
+        await hub.connect();
+      },
+    };
+    // tự mở Chrome ẩn nếu chưa chạy → chỉ cần "npm start"
+    if (config.autoStartChrome !== false && !(await cdpRunning(config.cdpPort))) {
+      try {
+        await launchChrome({ port: config.cdpPort, profileDir, show: false });
+        console.log('Đã mở Chrome chạy ẩn.');
+      } catch (err) {
+        console.error('Không mở được Chrome:', err.message);
+      }
+    }
+    await hub.connect();
   }
   const orchestrator = new Orchestrator({ storage, providers, hub, config });
-  const app = createApp({ storage, orchestrator, hub, config });
+  const app = createApp({ storage, orchestrator, hub, config, chrome });
   app.listen(config.port, '127.0.0.1', () => {
     console.log(`AI Group Chat (${config.mode}) đang chạy: http://127.0.0.1:${config.port}`);
   });

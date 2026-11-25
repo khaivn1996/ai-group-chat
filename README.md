@@ -19,21 +19,15 @@ npm install
 
 ## Chạy
 
-1. Mở cửa sổ Chrome riêng của công cụ:
+```powershell
+npm start
+```
 
-   ```powershell
-   npm run chrome
-   ```
+Rồi mở <http://127.0.0.1:3777>. Server tự mở Chrome của công cụ ở **chế độ ẩn**, không có cửa sổ hay tab nào hiện lên.
 
-   Lần đầu, **tự đăng nhập 4 trang** trong cửa sổ này. Thông tin đăng nhập được lưu ở thư mục `.chrome-profile`, nên lần sau không cần đăng nhập lại. Cứ để cửa sổ này chạy; thu nhỏ cũng được.
+**Lần đầu (hoặc khi bị đăng xuất / gặp captcha):** bấm **Hiện cửa sổ** ở cột trái, ngay dưới danh sách thành viên. Cửa sổ Chrome sẽ mở 4 trang. Đăng nhập hoặc xác minh xong thì bấm **Ẩn Chrome** để chạy ngầm lại. Thông tin đăng nhập được lưu ở thư mục `.chrome-profile`.
 
-2. Chạy server:
-
-   ```powershell
-   npm start
-   ```
-
-3. Mở <http://127.0.0.1:3777> trên trình duyệt bạn hay dùng.
+Cũng có thể đổi chế độ bằng lệnh: `npm run chrome:show` (hiện cửa sổ) và `npm run chrome` (chạy ẩn).
 
 Muốn thử giao diện mà không cần Chrome/AI thật: `npm run fake` (các AI giả trả lời ngay, dữ liệu lưu riêng ở `data/fake-sessions`).
 
@@ -55,10 +49,10 @@ Muốn thử giao diện mà không cần Chrome/AI thật: `npm run fake` (các
 
 ### Trạng thái thường gặp
 
-- **Cần đăng nhập trong cửa sổ Chrome**: phiên đăng nhập của trang đó đã hết. Đăng nhập lại trong cửa sổ Chrome của công cụ rồi bấm **Thử lại**.
-- **Cần xác minh trong cửa sổ Chrome**: trang hiện captcha. Tự xác minh trong cửa sổ đó rồi bấm **Thử lại**.
+- **Cần đăng nhập trong cửa sổ Chrome**: phiên đăng nhập của trang đó đã hết. Bấm **Hiện cửa sổ**, đăng nhập lại, bấm **Ẩn Chrome** rồi bấm **Thử lại**.
+- **Cần xác minh trong cửa sổ Chrome**: trang hiện captcha. Bấm **Hiện cửa sổ**, tự xác minh, bấm **Ẩn Chrome** rồi bấm **Thử lại**.
 - **Quá thời gian**: AI trả lời quá 5 phút. Phần đã có vẫn được lưu.
-- Cột trái báo **Chưa kết nối Chrome**: chạy lại `npm run chrome`.
+- Cột trái báo **Chưa kết nối Chrome**: chạy `npm run chrome` hoặc khởi động lại `npm start`.
 
 ## Dữ liệu lưu ở đâu
 
@@ -85,6 +79,7 @@ Mỗi file `.md` có phần đầu ghi tên AI, thời gian, trạng thái và �
 | `stableMs` | 3000 | Nội dung đứng yên bao lâu thì coi là đã trả lời xong (ms) |
 | `synthesisAttachThreshold` | 30000 | Nội dung tổng hợp dài hơn số ký tự này thì gửi thành tệp `all-answers.md` |
 | `enabled` | cả 4 | AI bật sẵn lần đầu mở trang |
+| `autoStartChrome` | true | `npm start` tự mở Chrome ẩn nếu chưa chạy |
 
 ## Khi một trang AI đổi giao diện
 
@@ -97,7 +92,7 @@ Các trang web thay đổi giao diện thường xuyên. Mỗi AI có một file
 
 Logic dùng chung (gửi, chờ trả lời xong, lấy nội dung) nằm trong `src/providers/base.js`.
 
-Thử một AI riêng lẻ sau khi sửa (Chrome của công cụ phải đang chạy):
+Thử một AI riêng lẻ sau khi sửa (Chrome của công cụ phải đang chạy, ẩn hay hiện đều được):
 
 ```powershell
 node scripts/smoke.js gemini "1+1 bằng mấy?"

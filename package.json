@@ -8,7 +8,8 @@
     "start": "node src/server.js",
     "fake": "node src/server.js --fake",
     "test": "node --test",
-    "chrome": "powershell -ExecutionPolicy Bypass -File scripts/start-chrome.ps1"
+    "chrome": "node scripts/chrome.js",
+    "chrome:show": "node scripts/chrome.js --show"
   },
   "engines": {
     "node": ">=22"

@@ -5,5 +5,11 @@
   "timeoutMs": 300000,
   "stableMs": 3000,
   "synthesisAttachThreshold": 30000,
-  "enabled": ["chatgpt", "gemini", "claude", "perplexity"]
+  "enabled": [
+    "chatgpt",
+    "gemini",
+    "claude",
+    "perplexity"
+  ],
+  "autoStartChrome": true
 }

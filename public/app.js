@@ -98,9 +98,31 @@ async function refreshStatus() {
     const box = $('chromeStatus');
     const ok = st.chrome.connected;
     box.className = `chrome-status ${ok ? 'ok' : 'bad'}`;
-    box.replaceChildren(el('span', { class: 'led' }),
-      st.mode === 'fake' ? 'Chế độ thử (AI giả lập)' : ok ? 'Đã kết nối Chrome' : 'Chưa kết nối Chrome — chạy npm run chrome');
+    const shown = st.chrome.mode === 'shown';
+    const label = st.mode === 'fake'
+      ? 'Chế độ thử (AI giả lập)'
+      : !ok ? 'Chưa kết nối Chrome' : shown ? 'Chrome đang hiện cửa sổ' : 'Chrome đang chạy ẩn';
+    const toggle = st.mode !== 'fake' && st.chrome.mode
+      ? el('button', {
+        type: 'button',
+        class: 'link-btn',
+        title: shown ? 'Ẩn cửa sổ Chrome, chạy ngầm' : 'Mở cửa sổ Chrome để đăng nhập hoặc xác minh captcha',
+        onclick: (e) => switchChrome(!shown, e.target),
+      }, shown ? 'Ẩn Chrome' : 'Hiện cửa sổ')
+      : null;
+    box.replaceChildren(el('span', { class: 'led' }), el('span', { class: 'chrome-label' }, label), toggle);
   } catch { /* server tắt */ }
+}
+
+async function switchChrome(show, btn) {
+  if (state.busy) return showError('Đang có vòng hỏi chưa xong.');
+  btn.disabled = true;
+  btn.textContent = 'Đang chuyển…';
+  showError('');
+  try {
+    await api('/api/chrome', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ show }) });
+  } catch (err) { showError(err.message); }
+  refreshStatus();
 }
 
 function setBusy(busy) {
