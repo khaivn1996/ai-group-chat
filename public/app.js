@@ -382,7 +382,10 @@ function connectEvents() {
 function autosize() {
   const t = $('input');
   t.style.height = 'auto';
-  t.style.height = `${Math.min(t.scrollHeight, 200)}px`;
+  // + viền 2px (box-sizing: border-box) để không hiện thanh cuộn thừa
+  const h = t.scrollHeight + 2;
+  t.style.height = `${Math.min(h, 200)}px`;
+  t.style.overflowY = h > 200 ? 'auto' : 'hidden';
 }
 
 function bind() {

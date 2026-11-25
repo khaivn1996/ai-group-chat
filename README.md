@@ -1,0 +1,117 @@
+# AI Group Chat
+
+Phòng chat nhóm cho nhiều AI: **hỏi một lần**, ChatGPT, Gemini, Claude.ai và Perplexity cùng trả lời độc lập. Mỗi câu trả lời được lưu thành file `.md`. Khi cần chốt, gọi một AI đọc hết câu trả lời của các AI kia và viết kết luận.
+
+Không dùng API, không mất phí. Công cụ điều khiển các trang web chat miễn phí trong một cửa sổ Chrome đã đăng nhập sẵn.
+
+## Yêu cầu
+
+- Windows, [Node.js](https://nodejs.org) 22 trở lên
+- Google Chrome
+- Tài khoản ChatGPT, Google (Gemini), Claude.ai, Perplexity (bản miễn phí là đủ)
+
+## Cài đặt (một lần)
+
+```powershell
+cd D:\DESST\ai-group-chat
+npm install
+```
+
+## Chạy
+
+1. Mở cửa sổ Chrome riêng của công cụ:
+
+   ```powershell
+   npm run chrome
+   ```
+
+   Lần đầu, **tự đăng nhập 4 trang** trong cửa sổ này. Thông tin đăng nhập được lưu ở thư mục `.chrome-profile`, nên lần sau không cần đăng nhập lại. Cứ để cửa sổ này chạy; thu nhỏ cũng được.
+
+2. Chạy server:
+
+   ```powershell
+   npm start
+   ```
+
+3. Mở <http://127.0.0.1:3777> trên trình duyệt bạn hay dùng.
+
+Muốn thử giao diện mà không cần Chrome/AI thật: `npm run fake` (các AI giả trả lời ngay, dữ liệu lưu riêng ở `data/fake-sessions`).
+
+## Cách dùng
+
+| Bạn gõ | Kết quả |
+| --- | --- |
+| `So sánh A và B` | Gửi cho tất cả AI đang bật (công tắc ở cột trái) |
+| `@Gemini giải thích thêm` | Chỉ gửi Gemini, trong cùng cuộc chat trước đó (Gemini nhớ ngữ cảnh) |
+| `Gemini, giải thích thêm` | Giống trên: bắt đầu tin nhắn bằng tên AI |
+| `@gpt @claude …` | Gửi cho nhiều AI chỉ định |
+| `Claude hãy review và tổng hợp giúp tôi kết luận` | **Tổng hợp**: Claude đọc mọi câu trả lời của các AI khác trong phiên và viết kết luận |
+| Nút **Tổng hợp bởi…** | Như trên, chọn AI từ menu (có thể gõ thêm yêu cầu vào ô nhập trước khi bấm) |
+
+- Lệnh tổng hợp cần **gọi đúng 1 AI** và có chữ **"tổng hợp"** hoặc **"kết luận"** (gõ không dấu cũng được). Chỉ có chữ "review" thì vẫn là câu hỏi bình thường.
+- Đính kèm hình hoặc tệp: bấm 📎, kéo thả vào khung chat, hoặc dán ảnh (Ctrl+V). AI nào không nhận tệp thì vẫn trả lời phần chữ và hiện cảnh báo ⚠.
+- Mỗi lúc chỉ chạy một lượt hỏi. Bấm **Dừng** để huỷ các AI chưa trả lời xong.
+- Mỗi câu trả lời có các nút **Copy**, **Mở .md** và **Web** (mở cuộc chat gốc trên trang của AI). Câu trả lời lỗi hoặc quá giờ có nút **Thử lại**.
+
+### Trạng thái thường gặp
+
+- **Cần đăng nhập trong cửa sổ Chrome**: phiên đăng nhập của trang đó đã hết. Đăng nhập lại trong cửa sổ Chrome của công cụ rồi bấm **Thử lại**.
+- **Cần xác minh trong cửa sổ Chrome**: trang hiện captcha. Tự xác minh trong cửa sổ đó rồi bấm **Thử lại**.
+- **Quá thời gian**: AI trả lời quá 5 phút. Phần đã có vẫn được lưu.
+- Cột trái báo **Chưa kết nối Chrome**: chạy lại `npm run chrome`.
+
+## Dữ liệu lưu ở đâu
+
+```
+data/sessions/2026-11-25-1019-nguoi-moi-nen-hoc-python-hay/
+  session.json                 # thông tin phiên (giao diện đọc lại khi mở)
+  round-01/
+    question.md
+    attachments/               # tệp bạn đính kèm
+    chatgpt.md  gemini.md  claude.md  perplexity.md
+  round-02/gemini.md           # câu hỏi tiếp cho riêng Gemini
+  round-03/summary-claude.md   # bản tổng hợp của Claude
+```
+
+Mỗi file `.md` có phần đầu ghi tên AI, thời gian, trạng thái và đường dẫn cuộc chat trên web.
+
+## Cấu hình (`config.json`)
+
+| Khoá | Mặc định | Ý nghĩa |
+| --- | --- | --- |
+| `port` | 3777 | Cổng của trang web |
+| `cdpPort` | 9222 | Cổng điều khiển Chrome |
+| `timeoutMs` | 300000 | Thời gian chờ tối đa mỗi AI (ms) |
+| `stableMs` | 3000 | Nội dung đứng yên bao lâu thì coi là đã trả lời xong (ms) |
+| `synthesisAttachThreshold` | 30000 | Nội dung tổng hợp dài hơn số ký tự này thì gửi thành tệp `all-answers.md` |
+| `enabled` | cả 4 | AI bật sẵn lần đầu mở trang |
+
+## Khi một trang AI đổi giao diện
+
+Các trang web thay đổi giao diện thường xuyên. Mỗi AI có một file riêng chứa các selector:
+
+- `src/providers/chatgpt.js`
+- `src/providers/gemini.js`
+- `src/providers/claude.js`
+- `src/providers/perplexity.js`
+
+Logic dùng chung (gửi, chờ trả lời xong, lấy nội dung) nằm trong `src/providers/base.js`.
+
+Thử một AI riêng lẻ sau khi sửa (Chrome của công cụ phải đang chạy):
+
+```powershell
+node scripts/smoke.js gemini "1+1 bằng mấy?"
+node scripts/smoke.js claude "Ảnh này có gì?" D:\anh.png
+```
+
+## Chạy test
+
+```powershell
+npm test
+```
+
+## Lưu ý
+
+- Công cụ tự động thao tác trên các trang web chat thay bạn. Điều khoản của một số hãng có thể không cho phép việc này. Bạn tự cân nhắc và dùng ở mức cá nhân.
+- Giới hạn lượt dùng của bản miễn phí vẫn áp dụng như khi bạn tự chat.
+- Server chỉ mở trên `127.0.0.1` (máy của bạn), không chia sẻ ra mạng.
