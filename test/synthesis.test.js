@@ -13,10 +13,12 @@ beforeEach(() => {
   storage = new Storage(fs.mkdtempSync(path.join(os.tmpdir(), 'syn-')));
   sid = storage.createSession('Câu hỏi').id;
   // Vòng 1: chatgpt, gemini, perplexity xong
-  storage.addRound(sid, { question: 'Câu hỏi 1', mode: 'ask', targets: ['chatgpt', 'gemini', 'perplexity'] });
+  // Claude được hỏi ở vòng 1 nhưng lỗi; Muse chưa từng được hỏi trong phiên này
+  storage.addRound(sid, { question: 'Câu hỏi 1', mode: 'ask', targets: ['chatgpt', 'gemini', 'perplexity', 'claude'] });
   storage.writeAnswer(sid, 1, 'chatgpt', { markdown: 'GPT trả lời V1', status: 'done' });
   storage.writeAnswer(sid, 1, 'gemini', { markdown: 'Gemini trả lời V1', status: 'done' });
   storage.writeAnswer(sid, 1, 'perplexity', { markdown: 'PPLX trả lời V1', status: 'timeout' });
+  storage.setAnswerStatus(sid, 1, 'claude', 'error');
   // Vòng 2: gemini xong, perplexity lỗi
   storage.addRound(sid, { question: 'Câu hỏi 2', mode: 'ask', targets: ['gemini', 'perplexity'] });
   storage.writeAnswer(sid, 2, 'gemini', { markdown: 'Gemini trả lời V2', status: 'done' });
@@ -87,4 +89,9 @@ test('prepareSynthesis attaches all-answers.md over threshold', () => {
   match(r.text, /tệp đính kèm all-answers\.md/);
   match(r.text, /Yêu cầu của người dùng: Tổng hợp giúp/);
   match(r.text, /4\. Kết luận cuối cùng/);
+});
+
+test('missing only lists AIs that were asked in this session (never-asked members are not "missing")', () => {
+  const { missing } = collectOthers(storage.getSession(sid), storage, 'gemini');
+  deepEqual(missing, ['Claude.ai']);
 });

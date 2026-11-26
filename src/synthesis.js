@@ -20,7 +20,9 @@ export function collectOthers(session, storage, synthesizer) {
     }
   }
   const answered = new Set(sections.map((s) => s.aiId));
-  const missing = MEMBERS.filter((m) => m.id !== synthesizer && !answered.has(m.id)).map((m) => m.name);
+  // chỉ tính AI đã được hỏi trong phiên mà không có câu trả lời dùng được (AI chưa từng được hỏi thì không "thiếu")
+  const asked = new Set(session.rounds.filter((r) => r.mode === 'ask').flatMap((r) => r.targets));
+  const missing = MEMBERS.filter((m) => m.id !== synthesizer && asked.has(m.id) && !answered.has(m.id)).map((m) => m.name);
   return { sections, missing };
 }
 
