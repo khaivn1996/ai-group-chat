@@ -164,14 +164,14 @@ export function createWebProvider(def) {
       await clickSend(page);
     },
 
-    async waitForDone(page, { timeoutMs = 300000, stableMs = 3000, signal, onProgress } = {}) {
+    async waitForDone(page, { timeoutMs = 0, startTimeoutMs = 180000, stableMs = 3000, signal, onProgress } = {}) {
       const { n0 } = STATE.get(page) ?? { n0: 0 };
       const stableWindow = Math.max(stableMs, def.minStableMs ?? 0);
-      const deadline = Date.now() + timeoutMs;
+      const deadline = timeoutMs > 0 ? Date.now() + timeoutMs : Infinity; // 0 = không giới hạn
       const stopped = () => signal?.aborted || Date.now() >= deadline;
 
       // 1) chờ AI bắt đầu trả lời
-      const startDeadline = Math.min(deadline, Date.now() + 60000);
+      const startDeadline = Math.min(deadline, Date.now() + (startTimeoutMs || 180000));
       for (;;) {
         assertAlive(page);
         if (stopped()) return { timedOut: true };

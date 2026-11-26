@@ -246,3 +246,21 @@ test('closed tab → waitForDone throws quickly instead of waiting for timeout',
   await rejects(provider.waitForDone(page, { timeoutMs: 30000, stableMs: 300 }), /đóng/);
   ok(Date.now() - t0 < 5000);
 });
+
+test('timeoutMs 0 = wait until the reply is complete, however long', { skip: !CHROME }, async () => {
+  const { page, provider } = await openMock('?pause=2500');
+  await provider.send(page, 'Lâu');
+  const r = await provider.waitForDone(page, { timeoutMs: 0, stableMs: 300 });
+  equal(r.timedOut, false);
+  match(await provider.extract(page), /một hai ba bốn năm/);
+});
+
+test('startTimeoutMs: no reply ever starts → error after the start limit', { skip: !CHROME }, async () => {
+  const page = await browser.newPage();
+  const provider = createWebProvider({ ...def, newChatUrl: `${mockUrl}?startDelay=999999`, selectors: { ...def.selectors, stopButton: '#nope' } });
+  await provider.ensureChat(page, null);
+  await provider.send(page, 'Không ai trả lời');
+  const t0 = Date.now();
+  await rejects(provider.waitForDone(page, { timeoutMs: 0, stableMs: 300, startTimeoutMs: 1500 }), /bắt đầu trả lời/);
+  ok(Date.now() - t0 < 5000);
+});

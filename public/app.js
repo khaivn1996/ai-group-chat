@@ -228,10 +228,34 @@ function renderAnswer(r, ai) {
   return el('article', { class: 'ai-msg', style: `--ai-color:${m.color}`, 'data-ai': ai },
     el('div', { class: 'ai-head' },
       el('span', { class: 'who' }, r.mode === 'synthesis' ? `${m.name} · Tổng hợp` : m.name),
-      el('span', { class: `status ${a.status}` }, STATUS_LABEL[a.status] ?? a.status),
+      statusNode(r, a),
       actions),
     body,
     a.warnings?.length ? el('div', { class: 'ai-warn' }, a.warnings.map((w) => `⚠ ${w}`).join(' · ')) : null);
+}
+
+const IN_FLIGHT = new Set(['queued', 'sending', 'typing']);
+
+function fmtElapsed(ms) {
+  const sec = Math.max(0, Math.floor(ms / 1000));
+  const h = Math.floor(sec / 3600);
+  const m = Math.floor((sec % 3600) / 60);
+  const ss = String(sec % 60).padStart(2, '0');
+  return h ? `${h}:${String(m).padStart(2, '0')}:${ss}` : `${m}:${ss}`;
+}
+
+/** Nhãn trạng thái; khi AI đang chạy thì kèm đồng hồ đếm thời gian chờ. */
+function statusNode(r, a) {
+  const label = STATUS_LABEL[a.status] ?? a.status;
+  if (!IN_FLIGHT.has(a.status)) return el('span', { class: `status ${a.status}` }, label);
+  const since = a.since ?? Date.parse(r.createdAt);
+  return el('span', { class: `status ${a.status}`, 'data-since': since, 'data-label': label }, `${label} · ${fmtElapsed(Date.now() - since)}`);
+}
+
+function tickElapsed() {
+  for (const n of document.querySelectorAll('.ai-head .status[data-since]')) {
+    n.textContent = `${n.dataset.label} · ${fmtElapsed(Date.now() - Number(n.dataset.since))}`;
+  }
 }
 
 function rerenderAnswer(roundNo, ai) {
@@ -382,7 +406,8 @@ function connectEvents() {
     const r = state.session.rounds.find((x) => x.no === d.round);
     if (!r) return;
     const prev = r.answers[d.ai] ?? {};
-    r.answers[d.ai] = { ...prev, status: d.status, warnings: d.warnings ?? prev.warnings ?? [], error: d.error };
+    const since = IN_FLIGHT.has(d.status) ? (prev.since ?? Date.now()) : undefined;
+    r.answers[d.ai] = { ...prev, status: d.status, warnings: d.warnings ?? prev.warnings ?? [], error: d.error, since };
     if (!r.targets.includes(d.ai)) r.targets.push(d.ai);
     rerenderAnswer(d.round, d.ai);
   });
@@ -463,6 +488,7 @@ function bind() {
 
 (async function init() {
   bind();
+  setInterval(tickElapsed, 1000);
   autosize();
   await loadMembers();
   await refreshStatus();

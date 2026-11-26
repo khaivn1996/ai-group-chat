@@ -159,3 +159,9 @@ test('round with empty extract after cancel stores empty answer, not stale text'
   equal(storage.getSession(sid).rounds[1].answers.chatgpt.status, 'cancelled');
   equal(storage.readAnswerBody(sid, 2, 'chatgpt'), '');
 });
+
+test('timeoutMs 0 = no limit: slow AI still finishes as done', async () => {
+  const { orch } = make({ gemini: { delayMs: 400 } }, { timeoutMs: 0 });
+  await orch.run(sid, { text: 'chậm' });
+  equal(storage.getSession(sid).rounds[0].answers.gemini.status, 'done');
+});

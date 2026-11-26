@@ -14,7 +14,7 @@ test('loadConfig reads defaults and --fake flag', () => {
   const c = loadConfig('config.json', { argv: ['node', 'x', '--fake'], env: {} });
   equal(c.mode, 'fake');
   equal(c.port, 3777);
-  equal(c.timeoutMs, 300000);
+  equal(c.timeoutMs, 0);
   equal(loadConfig('config.json', { argv: [], env: { AIGC_MODE: 'fake' } }).mode, 'fake');
   equal(loadConfig('config.json', { argv: [], env: {} }).mode, 'live');
 });

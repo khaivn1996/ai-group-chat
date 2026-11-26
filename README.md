@@ -69,7 +69,7 @@ Muốn thử giao diện mà không cần Chrome/AI thật: `npm run fake` (các
 
 - **Cần đăng nhập trong cửa sổ Chrome**: phiên đăng nhập của trang đó đã hết. Bấm **Hiện cửa sổ**, đăng nhập lại, bấm **Ẩn Chrome** rồi bấm **Thử lại**.
 - **Cần xác minh trong cửa sổ Chrome**: trang hiện captcha. Bấm **Hiện cửa sổ**, tự xác minh, bấm **Ẩn Chrome** rồi bấm **Thử lại**.
-- **Quá thời gian**: AI trả lời quá 5 phút. Phần đã có vẫn được lưu.
+- **Đang trả lời · 3:25**: thời gian AI đã làm việc. Mặc định không giới hạn: câu hỏi khó cần suy nghĩ lâu vẫn được chờ tới khi xong. Muốn dừng thì bấm **Dừng** (phần đã có vẫn được lưu).
 - Cột trái báo **Chưa kết nối Chrome**: chuột phải biểu tượng khay → **Khởi động lại server**, hoặc chạy `npm run chrome`.
 
 ## Dữ liệu lưu ở đâu
@@ -93,7 +93,8 @@ Mỗi file `.md` có phần đầu ghi tên AI, thời gian, trạng thái và �
 | --- | --- | --- |
 | `port` | 3777 | Cổng của trang web |
 | `cdpPort` | 9222 | Cổng điều khiển Chrome |
-| `timeoutMs` | 300000 | Thời gian chờ tối đa mỗi AI (ms) |
+| `timeoutMs` | 0 | Thời gian chờ tối đa mỗi AI (ms). `0` = không giới hạn: chờ tới khi AI trả lời xong (vẫn bấm **Dừng** được) |
+| `startTimeoutMs` | 180000 | Quá thời gian này mà AI chưa bắt đầu trả lời thì báo lỗi (ms) |
 | `stableMs` | 3000 | Nội dung đứng yên bao lâu thì coi là đã trả lời xong (ms) |
 | `synthesisAttachThreshold` | 30000 | Nội dung tổng hợp dài hơn số ký tự này thì gửi thành tệp `all-answers.md` |
 | `enabled` | cả 4 | AI bật sẵn lần đầu mở trang |

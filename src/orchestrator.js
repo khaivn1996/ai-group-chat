@@ -108,7 +108,8 @@ export class Orchestrator extends EventEmitter {
     const provider = this.providers[ai];
     // setTimeout thường (không unref) để AI treo chắc chắn được đánh dấu timeout
     const timeoutCtl = new AbortController();
-    const timer = setTimeout(() => timeoutCtl.abort(), this.config.timeoutMs);
+    // timeoutMs = 0 → không giới hạn: chờ tới khi AI trả lời xong (người dùng vẫn có nút Dừng)
+    const timer = this.config.timeoutMs > 0 ? setTimeout(() => timeoutCtl.abort(), this.config.timeoutMs) : null;
     const aiSignal = AbortSignal.any([runSignal, timeoutCtl.signal]);
     let page = null;
     const warnings = [];
@@ -133,6 +134,7 @@ export class Orchestrator extends EventEmitter {
 
       const { timedOut } = await provider.waitForDone(page, {
         timeoutMs: this.config.timeoutMs,
+        startTimeoutMs: this.config.startTimeoutMs,
         stableMs: this.config.stableMs,
         signal: aiSignal,
         onProgress: (chars) => this.emit('progress', { sessionId, round: round.no, ai, chars }),
