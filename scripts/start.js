@@ -6,6 +6,7 @@ import readline from 'node:readline/promises';
 import { spawn, spawnSync } from 'node:child_process';
 import { pathToFileURL } from 'node:url';
 import { loadConfig, ROOT_DIR } from '../src/config.js';
+import { codeVersion, RESTART_EXIT_CODE } from '../src/version.js';
 
 /** @returns {'tray'|'here'} */
 export function chooseMode({ argv, isTTY, answer }) {
@@ -15,13 +16,43 @@ export function chooseMode({ argv, isTTY, answer }) {
   return (answer ?? '').trim() === '2' ? 'here' : 'tray';
 }
 
-async function serverRunning(port) {
+/** Server đang chạy: cùng code → chỉ mở trang; code cũ hơn (hoặc quá cũ, chưa báo version) → khởi động lại. */
+export function whenRunning({ runningVersion, currentVersion }) {
+  return runningVersion && runningVersion === currentVersion ? 'open' : 'restart';
+}
+
+/** @returns {Promise<null | {version?: string}>} trạng thái server, null nếu chưa chạy */
+async function serverStatus(port) {
   try {
     const res = await fetch(`http://127.0.0.1:${port}/api/status`, { signal: AbortSignal.timeout(1500) });
-    return res.ok;
+    return res.ok ? await res.json() : null;
+  } catch {
+    return null;
+  }
+}
+
+const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+
+/** Xin server đang chạy khởi động lại rồi chờ nó lên với code mới. */
+async function restartRunning(port, currentVersion) {
+  let res;
+  try {
+    res = await fetch(`http://127.0.0.1:${port}/api/restart`, { method: 'POST', signal: AbortSignal.timeout(3000) });
   } catch {
     return false;
   }
+  if (res.status === 409) {
+    console.log('Server đang xử lý một vòng hỏi, chưa khởi động lại được. Chạy lại npm start khi xong.');
+    return false;
+  }
+  if (res.status !== 202) return false; // server quá cũ, chưa có chức năng này
+  const until = Date.now() + 30000;
+  while (Date.now() < until) {
+    await sleep(700);
+    const st = await serverStatus(port);
+    if (st?.version === currentVersion) return true;
+  }
+  return false;
 }
 
 function openBrowser(url) {
@@ -33,8 +64,19 @@ async function main() {
   const config = loadConfig();
   const url = `http://127.0.0.1:${config.port}`;
 
-  if (await serverRunning(config.port)) {
-    console.log(`AI Group Chat đã đang chạy: ${url}`);
+  const running = await serverStatus(config.port);
+  if (running) {
+    const currentVersion = codeVersion();
+    if (whenRunning({ runningVersion: running.version, currentVersion }) === 'restart') {
+      console.log('Server đang chạy bản cũ, đang khởi động lại với bản mới nhất…');
+      if (await restartRunning(config.port, currentVersion)) {
+        console.log('Đã khởi động lại xong.');
+      } else {
+        console.log('Không tự khởi động lại được. Chuột phải biểu tượng AI Group Chat ở khay hệ thống → "Khởi động lại server".');
+      }
+    } else {
+      console.log(`AI Group Chat đã đang chạy: ${url}`);
+    }
     openBrowser(url);
     return;
   }
@@ -74,7 +116,8 @@ function runHere(argv) {
     cwd: ROOT_DIR,
     stdio: 'inherit',
   });
-  child.on('exit', (code) => process.exit(code ?? 0));
+  // server xin khởi động lại (mã 75) → chạy lại với code mới
+  child.on('exit', (code) => (code === RESTART_EXIT_CODE ? runHere(argv) : process.exit(code ?? 0)));
 }
 
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {

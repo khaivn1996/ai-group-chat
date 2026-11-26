@@ -17,3 +17,11 @@ test('prompt: Enter or 1 → tray, 2 → here', () => {
 test('no terminal (piped / launched by a tool) → run here, never block on a prompt', () => {
   equal(chooseMode({ argv: [], isTTY: false, answer: undefined }), 'here');
 });
+
+import { whenRunning } from '../scripts/start.js';
+
+test('already running: same code → just open; older code → restart it', () => {
+  equal(whenRunning({ runningVersion: 'abc', currentVersion: 'abc' }), 'open');
+  equal(whenRunning({ runningVersion: 'old', currentVersion: 'abc' }), 'restart');
+  equal(whenRunning({ runningVersion: undefined, currentVersion: 'abc' }), 'restart'); // server quá cũ, chưa báo version
+});

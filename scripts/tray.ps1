@@ -174,6 +174,11 @@ $itemExit.add_Click({
 $timer = New-Object System.Windows.Forms.Timer
 $timer.Interval = 3000
 $timer.add_Tick({
+  # mã 75 = server xin khởi động lại (vd. npm start phát hiện code mới) → tự chạy lại, không báo lỗi
+  if (-not $script:stopping -and $script:server -and $script:server.HasExited -and $script:server.ExitCode -eq 75) {
+    Start-Server
+    return
+  }
   if (-not $script:stopping -and $script:server -and $script:server.HasExited -and -not $script:warnedDead) {
     $script:warnedDead = $true
     $notify.Text = 'AI Group Chat — server đã dừng'

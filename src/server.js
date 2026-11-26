@@ -52,7 +52,7 @@ function parseEnabled(raw) {
   }
 }
 
-export function createApp({ storage, orchestrator, hub, config, chrome = null, models = null, providers = {} }) {
+export function createApp({ storage, orchestrator, hub, config, chrome = null, models = null, providers = {}, version = null, onRestart = null }) {
   const app = express();
   const upload = multer({ dest: os.tmpdir(), limits: { fileSize: 50 * 1024 * 1024 } });
   const clients = new Set();
@@ -78,7 +78,7 @@ export function createApp({ storage, orchestrator, hub, config, chrome = null, m
   });
 
   app.get('/api/status', (req, res) => {
-    res.json({ mode: config.mode, chrome: { ...hub.status(), mode: chrome?.mode() ?? null }, busy: orchestrator.busy });
+    res.json({ mode: config.mode, version, chrome: { ...hub.status(), mode: chrome?.mode() ?? null }, busy: orchestrator.busy });
   });
 
   app.get('/api/sessions', (req, res) => res.json(storage.listSessions()));
@@ -150,6 +150,14 @@ export function createApp({ storage, orchestrator, hub, config, chrome = null, m
     if (orchestrator.busy) throw new BusyError();
     await chrome.setMode(Boolean(req.body?.show));
     res.json({ mode: chrome.mode() });
+  });
+
+  // Xin khởi động lại (npm start dùng khi phát hiện server đang chạy code cũ)
+  app.post('/api/restart', (req, res) => {
+    if (!onRestart) return res.status(400).json({ error: 'Không hỗ trợ khởi động lại.' });
+    if (orchestrator.busy) throw new BusyError();
+    res.status(202).json({ ok: true });
+    setTimeout(onRestart, 100);
   });
 
   app.post('/api/cancel', (req, res) => {
@@ -231,7 +239,15 @@ async function main() {
   const { ModelPrefs } = await import('./models.js');
   const models = new ModelPrefs(path.join(ROOT_DIR, 'data', config.mode === 'fake' ? 'fake-models.json' : 'models.json'));
   const orchestrator = new Orchestrator({ storage, providers, hub, config, models });
-  const app = createApp({ storage, orchestrator, hub, config, chrome, models, providers });
+  const { codeVersion, RESTART_EXIT_CODE } = await import('./version.js');
+  const app = createApp({
+    storage, orchestrator, hub, config, chrome, models, providers,
+    version: codeVersion(),
+    onRestart: () => {
+      console.log('Khởi động lại theo yêu cầu…');
+      process.exit(RESTART_EXIT_CODE);
+    },
+  });
   app.listen(config.port, '127.0.0.1', () => {
     console.log(`AI Group Chat (${config.mode}) đang chạy: http://127.0.0.1:${config.port}`);
   });

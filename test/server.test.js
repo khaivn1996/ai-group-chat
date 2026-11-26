@@ -324,3 +324,23 @@ test('members endpoint includes preferred model', async () => {
   equal(m.find((x) => x.id === 'chatgpt').model, 'Fake Pro');
   equal(m.find((x) => x.id === 'gemini').model, null);
 });
+
+test('status reports code version; POST /api/restart asks the host to restart (409 while busy)', async () => {
+  storage = new Storage(fs.mkdtempSync(path.join(os.tmpdir(), 'srv-')));
+  const config = { mode: 'fake', timeoutMs: 5000, stableMs: 10, synthesisAttachThreshold: 30000, enabled: all };
+  const providers = Object.fromEntries(all.map((id) => [id, createFakeProvider(id, { delayMs: 300 })]));
+  const hub = createFakeHub();
+  const orchestrator = new Orchestrator({ storage, providers, hub, config });
+  let restarts = 0;
+  const app = createApp({ storage, orchestrator, hub, config, version: 'v123', onRestart: () => { restarts++; } });
+  await new Promise((resolve) => { server = app.listen(0, '127.0.0.1', resolve); });
+  base = `http://127.0.0.1:${server.address().port}`;
+  equal((await (await fetch(`${base}/api/status`)).json()).version, 'v123');
+  const s = await newSession();
+  await postMessage(s.id, { text: 'a' });
+  equal((await fetch(`${base}/api/restart`, { method: 'POST' })).status, 409);
+  await new Promise((res) => setTimeout(res, 400));
+  equal((await fetch(`${base}/api/restart`, { method: 'POST' })).status, 202);
+  await new Promise((res) => setTimeout(res, 100));
+  equal(restarts, 1);
+});
