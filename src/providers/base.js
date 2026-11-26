@@ -14,6 +14,7 @@ import path from 'node:path';
  *     attachmentPreview?,  // phần tử xem trước tệp đã đính kèm
  *     assistantMessage,    // mỗi tin nhắn trả lời của AI
  *     assistantContent?,   // phần nội dung bên trong tin nhắn (có thể nhiều khối → nối lại)
+ *     userMessage?,        // tin nhắn của người dùng; khai báo khi 1 câu trả lời gồm nhiều bong bóng
  *     loginMarker?,        // có mặt = chưa đăng nhập
  *     captchaMarker?,      // có mặt = đang bị Cloudflare/captcha chặn
  *     modelButton?,        // nút mở menu chọn model
@@ -275,6 +276,24 @@ export function createWebProvider(def) {
       // chỉ lấy câu trả lời MỚI (sau lần gửi gần nhất), tránh lưu nhầm câu trả lời cũ
       const n0 = STATE.get(page)?.n0 ?? 0;
       if ((await count(page, s.assistantMessage)) <= n0) return '';
+      if (s.userMessage) {
+        // trang trả lời bằng nhiều bong bóng liên tiếp (vd. Muse) → gom mọi bong bóng sau câu hỏi cuối
+        return page.evaluate(({ userSel, msgSel, contentSel }) => {
+          const users = [...document.querySelectorAll(userSel)];
+          const lastUser = users[users.length - 1];
+          const replies = [...document.querySelectorAll(msgSel)].filter(
+            (m) => !lastUser || (lastUser.compareDocumentPosition(m) & Node.DOCUMENT_POSITION_FOLLOWING),
+          );
+          return replies
+            .map((m) => {
+              if (!contentSel) return m.innerHTML;
+              const els = [...m.querySelectorAll(contentSel)];
+              return els.filter((e) => !els.some((o) => o !== e && o.contains(e))).map((e) => e.innerHTML).join('\n');
+            })
+            .filter(Boolean)
+            .join('\n');
+        }, { userSel: s.userMessage, msgSel: s.assistantMessage, contentSel: s.assistantContent ?? null });
+      }
       const msg = lastMessage(page);
       if (s.assistantContent) {
         const parts = await msg.locator(s.assistantContent).evaluateAll((els) => {

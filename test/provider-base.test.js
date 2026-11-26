@@ -74,6 +74,8 @@ const MOCK = `<!doctype html><meta charset="utf-8"><body>
     const my = ++gen;
     const q = document.getElementById('input').innerText;
     document.getElementById('input').innerHTML = '';
+    const um = document.createElement('div'); um.className = 'user'; um.textContent = q;
+    document.getElementById('log').append(um);
     const stop = document.createElement('button'); stop.id = 'stop'; stop.textContent = 'Stop';
     stop.addEventListener('click', () => { cancelled = true; generating = false; stop.remove(); });
     document.body.append(stop);
@@ -89,6 +91,11 @@ const MOCK = `<!doctype html><meta charset="utf-8"><body>
     }
     if (!cancelled && gen === my) msg.querySelector('.content').innerHTML += '<table><tr><th>A</th></tr><tr><td>1</td></tr></table>';
     if (multi) { const extra = document.createElement('div'); extra.className = 'content'; extra.innerHTML = '<p>Khối thứ hai</p>'; msg.append(extra); }
+    if (params.get('bubbles') === '1' && gen === my) {
+      const b2 = document.createElement('div'); b2.className = 'assistant';
+      b2.innerHTML = '<div class="content"><p>Bong bóng thứ hai</p></div>';
+      document.getElementById('log').append(b2);
+    }
     if (gen === my) { stop.remove(); generating = false; }
   };
   document.getElementById('send')?.addEventListener('click', () => window.__go());
@@ -318,4 +325,18 @@ test('getModels then setModel right away works when the menu closes with an anim
   equal((await provider.getModels(page)).current, 'Model A');
   deepEqual(await provider.setModel(page, 'Model B'), { ok: true, current: 'Model B' });
   equal((await provider.getModels(page)).current, 'Model B');
+});
+
+test('userMessage: extract joins every reply bubble after the last question', { skip: !CHROME }, async () => {
+  const page = await browser.newPage();
+  const provider = createWebProvider({ ...def, newChatUrl: `${mockUrl}?bubbles=1`, selectors: { ...def.selectors, userMessage: '.user' } });
+  await provider.ensureChat(page, null);
+  await provider.send(page, 'Câu một');
+  await provider.waitForDone(page, { timeoutMs: 10000, stableMs: 400 });
+  await provider.send(page, 'Câu hai');
+  await provider.waitForDone(page, { timeoutMs: 10000, stableMs: 400 });
+  const html = await provider.extract(page);
+  match(html, /Trả lời cho: Câu hai/);
+  match(html, /Bong bóng thứ hai/);
+  ok(!html.includes('Câu một'));
 });
