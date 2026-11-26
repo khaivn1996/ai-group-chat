@@ -11,7 +11,8 @@
     "fake": "node src/server.js --fake",
     "test": "node --test",
     "chrome": "node scripts/chrome.js",
-    "chrome:show": "node scripts/chrome.js --show"
+    "chrome:show": "node scripts/chrome.js --show",
+    "import-cookies": "node scripts/import-cookies.js"
   },
   "engines": {
     "node": ">=22"
