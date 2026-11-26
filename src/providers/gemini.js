@@ -38,6 +38,7 @@ export default createWebProvider({
     assistantMessage: 'model-response',
     assistantContent: 'message-content',
     captchaMarker: 'iframe[src*="recaptcha"]',
+    modelButton: 'button[aria-label*="chọn chế độ"], button[aria-label*="mode picker"]',
   },
   async isGenerating(page) {
     if ((await page.locator('pending-response, thinking-dots-animation').count().catch(() => 0)) > 0) return true;

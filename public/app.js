@@ -63,9 +63,13 @@ function showError(msg) {
 /* ---------- thành viên & trạng thái ---------- */
 async function loadMembers() {
   state.members = await api('/api/members');
-  const saved = storageGet('aigc.enabled');
-  const savedIds = saved ? JSON.parse(saved) : null;
-  state.enabled = new Set(savedIds ?? state.members.filter((m) => m.enabled).map((m) => m.id));
+  const parse = (k) => { try { return JSON.parse(storageGet(k) ?? 'null'); } catch { return null; } };
+  const savedIds = parse('aigc.enabled');
+  // 'aigc.known' = các AI đã có lúc lưu công tắc; AI mới thêm sau đó dùng mặc định của server (bật)
+  const known = new Set(parse('aigc.known') ?? ['chatgpt', 'gemini', 'claude', 'perplexity']);
+  const defaults = state.members.filter((m) => m.enabled).map((m) => m.id);
+  state.enabled = new Set(savedIds ? [...savedIds, ...defaults.filter((id) => !known.has(id))] : defaults);
+  storageSet('aigc.known', JSON.stringify(state.members.map((m) => m.id)));
   renderMembers();
   renderSynthMenu();
 }
@@ -75,7 +79,14 @@ function renderMembers() {
     ...state.members.map((m) =>
       el('li', {},
         el('span', { class: 'dot', style: `background:${m.color}` }),
-        el('span', { class: 'name' }, m.name),
+        el('div', { class: 'member-info' },
+          el('span', { class: 'name' }, m.name),
+          el('button', {
+            type: 'button',
+            class: 'model-btn',
+            title: 'Đổi model của AI này',
+            onclick: (e) => { e.stopPropagation(); openModelMenu(m, e.currentTarget.closest('li')); },
+          }, m.model ? `Model: ${m.model}` : 'Model: mặc định của trang')),
         el('label', { class: 'switch', title: 'Bật/tắt trong câu hỏi chung' },
           el('input', {
             type: 'checkbox',
@@ -84,11 +95,53 @@ function renderMembers() {
             onchange: (e) => {
               e.target.checked ? state.enabled.add(m.id) : state.enabled.delete(m.id);
               storageSet('aigc.enabled', JSON.stringify([...state.enabled]));
+              storageSet('aigc.known', JSON.stringify(state.members.map((x) => x.id)));
             },
           }),
           el('span'))),
     ),
   );
+}
+
+/* ---------- chọn model ---------- */
+function closeModelMenus() {
+  for (const n of document.querySelectorAll('.model-menu')) n.remove();
+}
+
+async function openModelMenu(m, li) {
+  const existing = li.querySelector('.model-menu');
+  closeModelMenus();
+  if (existing) return; // bấm lại → đóng
+  if (state.busy) return showError('Đang có vòng hỏi chưa xong.');
+  const menu = el('ul', { class: 'model-menu' }, el('li', { class: 'muted' }, `Đang đọc model của ${m.name}…`));
+  li.append(menu);
+  let data;
+  try {
+    data = await api(`/api/models/${m.id}`);
+  } catch (err) {
+    menu.replaceChildren(el('li', { class: 'muted' }, err.message));
+    return;
+  }
+  if (!menu.isConnected) return;
+  const chosen = data.preferred ?? null;
+  const pick = async (name) => {
+    closeModelMenus();
+    try {
+      const r = await api(`/api/models/${m.id}`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ name }) });
+      m.model = r.preferred;
+      renderMembers();
+    } catch (err) { showError(err.message); }
+  };
+  const items = [
+    el('li', { class: chosen ? '' : 'active', onclick: () => pick(null) },
+      el('span', { class: 'check' }, chosen ? '' : '✓'),
+      el('span', {}, el('strong', {}, 'Mặc định của trang'), el('small', {}, data.current ? `Hiện tại: ${data.current}` : 'Không ép model'))),
+    ...data.options.map((o) => el('li', { class: chosen === o.name ? 'active' : '', onclick: () => pick(o.name) },
+      el('span', { class: 'check' }, chosen === o.name ? '✓' : ''),
+      el('span', {}, el('strong', {}, o.name), o.description ? el('small', {}, o.description) : null))),
+  ];
+  if (!data.options.length) items.push(el('li', { class: 'muted' }, 'Trang này chưa hỗ trợ chọn model.'));
+  menu.replaceChildren(...items);
 }
 
 async function refreshStatus() {
@@ -110,7 +163,7 @@ async function refreshStatus() {
         onclick: (e) => switchChrome(!shown, e.target),
       }, shown ? 'Ẩn Chrome' : 'Hiện cửa sổ')
       : null;
-    box.replaceChildren(el('span', { class: 'led' }), el('span', { class: 'chrome-label' }, label), toggle);
+    box.replaceChildren(...[el('span', { class: 'led' }), el('span', { class: 'chrome-label' }, label), toggle].filter(Boolean));
   } catch { /* server tắt */ }
 }
 
@@ -444,7 +497,10 @@ function bind() {
   $('menuBtn').addEventListener('click', () => $('sidebar').classList.toggle('open'));
   $('fileInput').addEventListener('change', (e) => { addFiles(e.target.files); e.target.value = ''; });
   $('synthBtn').addEventListener('click', () => { $('synthMenu').hidden = !$('synthMenu').hidden; });
-  document.addEventListener('click', (e) => { if (!e.target.closest('.synth-wrap')) $('synthMenu').hidden = true; });
+  document.addEventListener('click', (e) => {
+    if (!e.target.closest('.synth-wrap')) $('synthMenu').hidden = true;
+    if (!e.target.closest('.model-menu') && !e.target.closest('.model-btn')) closeModelMenus();
+  });
 
   const input = $('input');
   input.addEventListener('input', () => { autosize(); mentionIndex = 0; updateMentionPop(); });

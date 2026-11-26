@@ -27,7 +27,7 @@ test('session id from title, unique suffix', () => {
   const s2 = storage.createSession('Thủ đô của Pháp là gì?');
   equal(s2.id, `${s1.id}-2`);
   equal(storage.getSession(s1.id).title, 'Thủ đô của Pháp là gì?');
-  deepEqual(storage.getSession(s1.id).chats, { chatgpt: null, gemini: null, claude: null, perplexity: null });
+  deepEqual(storage.getSession(s1.id).chats, { chatgpt: null, gemini: null, claude: null, perplexity: null, muse: null });
 });
 
 test('empty title gets generic slug', () => {

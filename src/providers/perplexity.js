@@ -15,5 +15,7 @@ export default createWebProvider({
     attachmentPreview: 'button[aria-label^="Remove "]', // mỗi tệp đính kèm có 1 nút gỡ
     assistantMessage: '.prose[data-renderer="lm"]',
     captchaMarker: 'iframe[src*="challenges.cloudflare.com"]',
+    // nhãn nút = "Model" khi để Best, = tên model khi đã chọn model khác
+    modelButton: 'button[aria-label="Model"], div.justify-self-end > button[aria-haspopup="menu"]',
   },
 });

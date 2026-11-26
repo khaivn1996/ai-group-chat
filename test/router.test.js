@@ -6,8 +6,13 @@ import { loadConfig } from '../src/config.js';
 
 const all = ['chatgpt', 'gemini', 'claude', 'perplexity'];
 
-test('members are the four fixed ids', () => {
-  deepEqual(MEMBERS.map((m) => m.id), all);
+test('members: the four originals plus Muse', () => {
+  deepEqual(MEMBERS.map((m) => m.id), [...all, 'muse']);
+  equal(MEMBERS.find((m) => m.id === 'muse').url, 'https://muse.ai/');
+});
+
+test('@muse mention targets Muse', () => {
+  deepEqual(parseMessage('@muse lên kế hoạch giúp', { enabled: all }).targets, ['muse']);
 });
 
 test('loadConfig reads defaults and --fake flag', () => {
@@ -82,4 +87,8 @@ test('synthesis requires explicit addressing even if one AI enabled', () => {
 
 test('@mention keeps newlines of multi-line message', () => {
   equal(parseMessage('@claude xem code:\nline1\n  line2', { enabled: all }).text, 'xem code:\nline1\n  line2');
+});
+
+test('loadConfig --port=N overrides port', () => {
+  equal(loadConfig('config.json', { argv: ['--fake', '--port=3780'], env: {} }).port, 3780);
 });

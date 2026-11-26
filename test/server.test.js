@@ -69,7 +69,7 @@ async function readEvents(until, ctl) {
 test('members and status endpoints', async () => {
   await boot();
   const members = await (await fetch(`${base}/api/members`)).json();
-  deepEqual(members.map((m) => m.id), all);
+  deepEqual(members.map((m) => m.id), [...all, 'muse']);
   ok(members[0].color);
   const st = await (await fetch(`${base}/api/status`)).json();
   equal(st.mode, 'fake');
@@ -273,4 +273,54 @@ test('POST /api/chrome while a round runs → 409', async () => {
   equal(r.status, 409);
   deepEqual(chrome.calls, []);
   await new Promise((res) => setTimeout(res, 400));
+});
+
+import { ModelPrefs } from '../src/models.js';
+
+async function bootWithModels({ delay = 30 } = {}) {
+  storage = new Storage(fs.mkdtempSync(path.join(os.tmpdir(), 'srv-')));
+  const config = { mode: 'fake', timeoutMs: 5000, stableMs: 10, synthesisAttachThreshold: 30000, enabled: all };
+  const providers = Object.fromEntries([...all, 'muse'].map((id) => [id, createFakeProvider(id, { delayMs: delay })]));
+  const hub = createFakeHub();
+  const models = new ModelPrefs(path.join(fs.mkdtempSync(path.join(os.tmpdir(), 'mp-')), 'models.json'));
+  const orchestrator = new Orchestrator({ storage, providers, hub, config, models });
+  const app = createApp({ storage, orchestrator, hub, config, models, providers });
+  await new Promise((resolve) => { server = app.listen(0, '127.0.0.1', resolve); });
+  base = `http://127.0.0.1:${server.address().port}`;
+  return { models, providers };
+}
+
+test('GET /api/models/:ai reads live options + saved preference', async () => {
+  const { models } = await bootWithModels();
+  models.set('gemini', 'Neon');
+  const r = await (await fetch(`${base}/api/models/gemini`)).json();
+  equal(r.current, 'Fake Mini');
+  deepEqual(r.options.map((o) => o.name), ['Fake Mini', 'Fake Pro', 'Neon']);
+  equal(r.preferred, 'Neon');
+});
+
+test('POST /api/models/:ai saves preference; null resets; unknown ai → 400', async () => {
+  const { models } = await bootWithModels();
+  const post = (ai, body) => fetch(`${base}/api/models/${ai}`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body) });
+  equal((await (await post('claude', { name: 'Fake Pro' })).json()).preferred, 'Fake Pro');
+  equal(models.get('claude'), 'Fake Pro');
+  await post('claude', { name: null });
+  equal(models.get('claude'), null);
+  equal((await post('khong-co', { name: 'x' })).status, 400);
+});
+
+test('GET /api/models while a round runs → 409', async () => {
+  await bootWithModels({ delay: 300 });
+  const s = await newSession();
+  await postMessage(s.id, { text: 'a' });
+  equal((await fetch(`${base}/api/models/gemini`)).status, 409);
+  await new Promise((res) => setTimeout(res, 400));
+});
+
+test('members endpoint includes preferred model', async () => {
+  const { models } = await bootWithModels();
+  models.set('chatgpt', 'Fake Pro');
+  const m = await (await fetch(`${base}/api/members`)).json();
+  equal(m.find((x) => x.id === 'chatgpt').model, 'Fake Pro');
+  equal(m.find((x) => x.id === 'gemini').model, null);
 });

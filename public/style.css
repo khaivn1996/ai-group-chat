@@ -61,7 +61,19 @@ button, input, textarea { font: inherit; color: inherit; }
 .side-section h3 { margin: 0 0 8px; font-size: 12px; text-transform: uppercase; letter-spacing: .06em; color: var(--muted); }
 .side-section.grow { flex: 1; min-height: 0; display: flex; flex-direction: column; }
 .members, .sessions { list-style: none; margin: 0; padding: 0; }
-.members li { display: flex; align-items: center; gap: 10px; padding: 6px 4px; }
+.members > li { display: flex; align-items: center; gap: 10px; padding: 6px 4px; position: relative; }
+.members .member-info { flex: 1; min-width: 0; display: flex; flex-direction: column; }
+.model-btn { border: 0; background: none; padding: 0; text-align: left; font-size: 12px; color: var(--muted); cursor: pointer;
+  white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 100%; }
+.model-btn:hover { color: var(--primary); text-decoration: underline; }
+.model-menu { position: absolute; left: 20px; right: 0; top: 100%; z-index: 30; list-style: none; margin: 2px 0 0; padding: 4px;
+  background: var(--panel); border: 1px solid var(--border); border-radius: 10px; box-shadow: 0 6px 24px rgba(0,0,0,.18); max-height: 320px; overflow-y: auto; }
+.model-menu li { display: flex; gap: 8px; padding: 6px 8px; border-radius: 6px; cursor: pointer; font-size: 13px; }
+.model-menu li:hover, .model-menu li.active { background: var(--side); }
+.model-menu li.muted { color: var(--muted); cursor: default; }
+.model-menu .check { width: 12px; flex: none; color: var(--primary); }
+.model-menu strong { display: block; font-weight: 600; }
+.model-menu small { display: block; color: var(--muted); font-size: 11px; }
 .members .dot { width: 10px; height: 10px; border-radius: 50%; flex: none; }
 .members .name { flex: 1; }
 .switch { position: relative; width: 34px; height: 20px; flex: none; }

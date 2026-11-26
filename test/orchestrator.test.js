@@ -165,3 +165,32 @@ test('timeoutMs 0 = no limit: slow AI still finishes as done', async () => {
   await orch.run(sid, { text: 'chậm' });
   equal(storage.getSession(sid).rounds[0].answers.gemini.status, 'done');
 });
+
+import { ModelPrefs } from '../src/models.js';
+
+test('preferred model is applied before sending; failure becomes a warning', async () => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'prefs-'));
+  const models = new ModelPrefs(path.join(dir, 'models.json'));
+  models.set('gemini', 'Neon');
+  models.set('claude', 'Không tồn tại');
+  const providers = Object.fromEntries(all.map((id) => [id, createFakeProvider(id)]));
+  const orch = new Orchestrator({ storage, providers, hub: createFakeHub(), config, models });
+  await orch.run(sid, { text: 'q' });
+  deepEqual(providers.gemini.modelCalls, ['Neon']);
+  deepEqual(providers.chatgpt.modelCalls, []);
+  const a = storage.getSession(sid).rounds[0].answers;
+  equal(a.gemini.status, 'done');
+  deepEqual(a.gemini.warnings, []);
+  equal(a.claude.status, 'done');
+  deepEqual(a.claude.warnings, ['Không chọn được model "Không tồn tại", đang dùng "Fake Mini"']);
+});
+
+test('ModelPrefs persists to disk and null clears', () => {
+  const file = path.join(fs.mkdtempSync(path.join(os.tmpdir(), 'prefs-')), 'models.json');
+  const a = new ModelPrefs(file);
+  a.set('chatgpt', 'GPT-6.1 Terra');
+  equal(new ModelPrefs(file).get('chatgpt'), 'GPT-6.1 Terra');
+  a.set('chatgpt', null);
+  equal(new ModelPrefs(file).get('chatgpt'), null);
+  deepEqual(new ModelPrefs(file).all(), {});
+});

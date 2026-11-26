@@ -19,6 +19,18 @@ export function createFakeProvider(id, opts = {}) {
     attached: [],
     ensured: [],
     stopped: 0,
+    modelCalls: [],
+    models: ['Fake Mini', 'Fake Pro', 'Neon'],
+    currentModel: 'Fake Mini',
+    async getModels() {
+      return { current: provider.currentModel, options: provider.models.map((name) => ({ name, description: '' })) };
+    },
+    async setModel(page, name) {
+      provider.modelCalls.push(name);
+      if (!provider.models.includes(name)) return { ok: false, current: provider.currentModel };
+      provider.currentModel = name;
+      return { ok: true, current: name };
+    },
     async stop() {
       provider.stopped++;
     },

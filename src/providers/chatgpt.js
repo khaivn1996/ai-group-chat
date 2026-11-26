@@ -19,5 +19,6 @@ export default createWebProvider({
     assistantMessage: '[data-chatgpt-search-unit-key$=":assistant"]',
     assistantContent: '[data-markdown-text-style="assistant-message"]',
     captchaMarker: 'iframe[src*="challenges.cloudflare.com"]',
+    modelButton: 'button[aria-label="Select ChatGPT model"]',
   },
 });

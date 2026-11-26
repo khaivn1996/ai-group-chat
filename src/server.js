@@ -52,7 +52,7 @@ function parseEnabled(raw) {
   }
 }
 
-export function createApp({ storage, orchestrator, hub, config, chrome = null }) {
+export function createApp({ storage, orchestrator, hub, config, chrome = null, models = null, providers = {} }) {
   const app = express();
   const upload = multer({ dest: os.tmpdir(), limits: { fileSize: 50 * 1024 * 1024 } });
   const clients = new Set();
@@ -74,7 +74,7 @@ export function createApp({ storage, orchestrator, hub, config, chrome = null })
   app.get('/vendor/purify.js', (req, res) => res.sendFile(path.join(ROOT_DIR, 'node_modules/dompurify/dist/purify.min.js')));
 
   app.get('/api/members', (req, res) => {
-    res.json(MEMBERS.map((m) => ({ id: m.id, name: m.name, color: m.color, enabled: config.enabled.includes(m.id) })));
+    res.json(MEMBERS.map((m) => ({ id: m.id, name: m.name, color: m.color, enabled: config.enabled.includes(m.id), model: models?.get(m.id) ?? null })));
   });
 
   app.get('/api/status', (req, res) => {
@@ -123,6 +123,25 @@ export function createApp({ storage, orchestrator, hub, config, chrome = null })
     if (orchestrator.busy) throw new BusyError();
     orchestrator.retry(req.params.id, roundNo, req.params.ai).catch((err) => console.error('Lỗi thử lại:', err));
     res.status(202).json({ ok: true });
+  });
+
+  // Model của từng AI: đọc danh sách trực tiếp từ menu chọn model trên trang của AI đó
+  const checkAi = (req, res, next) =>
+    MEMBERS.some((m) => m.id === req.params.ai) ? next() : res.status(400).json({ error: 'AI không hợp lệ.' });
+
+  app.get('/api/models/:ai', checkAi, async (req, res) => {
+    if (orchestrator.busy) throw new BusyError();
+    if (config.mode === 'live' && !hub.status().connected) return res.status(503).json({ error: CHROME_MISSING });
+    const provider = providers[req.params.ai];
+    const live = provider?.getModels ? await provider.getModels(await hub.getPage(req.params.ai)) : null;
+    res.json({ current: live?.current ?? null, options: live?.options ?? [], preferred: models?.get(req.params.ai) ?? null });
+  });
+
+  app.post('/api/models/:ai', checkAi, (req, res) => {
+    if (!models) return res.status(400).json({ error: 'Không hỗ trợ chọn model.' });
+    const name = typeof req.body?.name === 'string' && req.body.name.trim() ? req.body.name.trim() : null;
+    models.set(req.params.ai, name);
+    res.json({ preferred: models.get(req.params.ai) });
   });
 
   // Ẩn / hiện cửa sổ Chrome của công cụ (hiện để đăng nhập hoặc giải captcha)
@@ -209,8 +228,10 @@ async function main() {
     }
     await hub.connect();
   }
-  const orchestrator = new Orchestrator({ storage, providers, hub, config });
-  const app = createApp({ storage, orchestrator, hub, config, chrome });
+  const { ModelPrefs } = await import('./models.js');
+  const models = new ModelPrefs(path.join(ROOT_DIR, 'data', config.mode === 'fake' ? 'fake-models.json' : 'models.json'));
+  const orchestrator = new Orchestrator({ storage, providers, hub, config, models });
+  const app = createApp({ storage, orchestrator, hub, config, chrome, models, providers });
   app.listen(config.port, '127.0.0.1', () => {
     console.log(`AI Group Chat (${config.mode}) đang chạy: http://127.0.0.1:${config.port}`);
   });

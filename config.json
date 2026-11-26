@@ -10,7 +10,8 @@
     "chatgpt",
     "gemini",
     "claude",
-    "perplexity"
+    "perplexity",
+    "muse"
   ],
   "autoStartChrome": true
 }

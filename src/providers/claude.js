@@ -15,5 +15,6 @@ export default createWebProvider({
     assistantMessage: '[data-testid="assistant-message"]',
     assistantContent: '.standard-markdown',
     captchaMarker: 'iframe[src*="challenges.cloudflare.com"], iframe[src*="hcaptcha.com"]',
+    modelButton: '[data-testid="model-selector-dropdown"]',
   },
 });

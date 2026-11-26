@@ -20,8 +20,9 @@ const DEFAULT_SYNTHESIS_INSTRUCTION = 'Hãy review và tổng hợp giúp tôi k
 export class Orchestrator extends EventEmitter {
   #controller = null;
 
-  constructor({ storage, providers, hub, config }) {
+  constructor({ storage, providers, hub, config, models = null }) {
     super();
+    this.models = models;
     this.storage = storage;
     this.providers = providers;
     this.hub = hub;
@@ -123,6 +124,11 @@ export class Orchestrator extends EventEmitter {
       if (state !== 'ok') {
         this.#setStatus(sessionId, round.no, ai, state);
         return;
+      }
+      const preferred = this.models?.get(ai);
+      if (preferred && provider.setModel) {
+        const r = await provider.setModel(page, preferred).catch(() => ({ ok: false, current: null }));
+        if (!r.ok) warnings.push(`Không chọn được model "${preferred}", đang dùng "${r.current ?? 'mặc định'}"`);
       }
       if (files.length) {
         const { failed } = await provider.attach(page, files);

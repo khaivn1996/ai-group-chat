@@ -12,7 +12,7 @@ const DEFAULTS = {
   startTimeoutMs: 180000,
   stableMs: 3000,
   synthesisAttachThreshold: 30000,
-  enabled: ['chatgpt', 'gemini', 'claude', 'perplexity'],
+  enabled: ['chatgpt', 'gemini', 'claude', 'perplexity', 'muse'],
 };
 
 export function loadConfig(file = 'config.json', { argv = process.argv, env = process.env } = {}) {
@@ -22,5 +22,7 @@ export function loadConfig(file = 'config.json', { argv = process.argv, env = pr
   const config = { ...DEFAULTS, ...fromFile };
   if (env.AIGC_MODE) config.mode = env.AIGC_MODE;
   if (argv.includes('--fake')) config.mode = 'fake';
+  const portArg = argv.find((a) => a.startsWith('--port='));
+  if (portArg) config.port = Number(portArg.slice(7));
   return config;
 }

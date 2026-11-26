@@ -19,7 +19,30 @@ const MOCK = `<!doctype html><meta charset="utf-8"><body>
 <input type="file" id="file" multiple>
 <div id="previews"></div>
 <button id="send">Send</button>
+<button id="model">Model A</button>
+<div id="menu" role="menu" hidden>
+  <div role="menuitemradio" aria-checked="true">Model A<br><small>nhanh, gọn</small></div>
+  <div role="menuitemradio" aria-checked="false">Model B</div>
+  <div role="menuitem">Model Pro Upgrade</div>
+</div>
 <script>
+  const menu = document.getElementById('menu');
+  document.getElementById('model').addEventListener('click', () => { menu.hidden = !menu.hidden; });
+  // như Radix (ChatGPT): Escape → menu còn hiện thêm 400ms nhưng 'inert' (không bấm được)
+  const closeDelay = Number(new URLSearchParams(location.search).get('closeDelay') || 0);
+  document.addEventListener('keydown', (e) => {
+    if (e.key !== 'Escape' || menu.hidden) return;
+    if (!closeDelay) { menu.hidden = true; return; }
+    menu.inert = true;
+    setTimeout(() => { menu.hidden = true; menu.inert = false; }, closeDelay);
+  });
+  for (const opt of menu.querySelectorAll('[role=menuitemradio]')) {
+    opt.addEventListener('click', () => {
+      for (const o of menu.querySelectorAll('[role=menuitemradio]')) o.setAttribute('aria-checked', String(o === opt));
+      document.getElementById('model').textContent = opt.innerText.split('\\n')[0];
+      menu.hidden = true;
+    });
+  }
   const params = new URLSearchParams(location.search);
   const pauseMs = Number(params.get('pause') || 0);
   const login = params.get('login') === '1';
@@ -86,6 +109,7 @@ const def = {
     attachmentPreview: '.preview',
     assistantMessage: '.assistant',
     assistantContent: '.content',
+    modelButton: '#model',
   },
 };
 
@@ -263,4 +287,35 @@ test('startTimeoutMs: no reply ever starts → error after the start limit', { s
   const t0 = Date.now();
   await rejects(provider.waitForDone(page, { timeoutMs: 0, stableMs: 300, startTimeoutMs: 1500 }), /bắt đầu trả lời/);
   ok(Date.now() - t0 < 5000);
+});
+
+test('getModels lists selectable models (not locked ones) and the current one', { skip: !CHROME }, async () => {
+  const { page, provider } = await openMock();
+  const m = await provider.getModels(page);
+  equal(m.current, 'Model A');
+  deepEqual(m.options, [{ name: 'Model A', description: 'nhanh, gọn' }, { name: 'Model B', description: '' }]);
+  ok(await page.locator('#menu').isHidden());
+});
+
+test('setModel switches model; already-selected is a no-op; unknown → ok false', { skip: !CHROME }, async () => {
+  const { page, provider } = await openMock();
+  deepEqual(await provider.setModel(page, 'Model B'), { ok: true, current: 'Model B' });
+  equal(await page.locator('#model').innerText(), 'Model B');
+  deepEqual(await provider.setModel(page, 'Model B'), { ok: true, current: 'Model B' });
+  deepEqual(await provider.setModel(page, 'Không có'), { ok: false, current: 'Model B' });
+  ok(await page.locator('#menu').isHidden());
+});
+
+test('provider without modelButton → getModels null', { skip: !CHROME }, async () => {
+  const page = await browser.newPage();
+  const provider = createWebProvider({ ...def, newChatUrl: mockUrl, selectors: { ...def.selectors, modelButton: undefined } });
+  await provider.ensureChat(page, null);
+  equal(await provider.getModels(page), null);
+});
+
+test('getModels then setModel right away works when the menu closes with an animation', { skip: !CHROME }, async () => {
+  const { page, provider } = await openMock('?closeDelay=400');
+  equal((await provider.getModels(page)).current, 'Model A');
+  deepEqual(await provider.setModel(page, 'Model B'), { ok: true, current: 'Model B' });
+  equal((await provider.getModels(page)).current, 'Model B');
 });

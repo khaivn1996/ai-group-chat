@@ -16,6 +16,8 @@ import path from 'node:path';
  *     assistantContent?,   // phần nội dung bên trong tin nhắn (có thể nhiều khối → nối lại)
  *     loginMarker?,        // có mặt = chưa đăng nhập
  *     captchaMarker?,      // có mặt = đang bị Cloudflare/captcha chặn
+ *     modelButton?,        // nút mở menu chọn model
+ *     modelOption?,        // mỗi model chọn được trong menu (mặc định [role="menuitemradio"], aria-checked = đang dùng)
  *   },
  *   minStableMs?,          // khoảng "đứng yên" tối thiểu riêng cho trang (khi không chắc nút dừng)
  *   setFiles?: async (page, paths) => void, // tự đưa tệp vào trang (ưu tiên hơn fileInput/openFilePicker)
@@ -78,6 +80,42 @@ export function createWebProvider(def) {
     if ((await button.count().catch(() => 0)) > 0) await button.click({ timeout: 3000 }).catch(() => {});
     const until = Date.now() + 10000;
     while (Date.now() < until && !page.isClosed() && (await isGenerating(page))) await sleep(300);
+  }
+
+  const modelOptionSel = s.modelOption ?? '[role="menuitemradio"]';
+
+  async function openModelMenu(page) {
+    if (!s.modelButton) return false;
+    // menu có thể đang mở/đang đóng dở (hiệu ứng) → đóng hẳn rồi mới mở lại
+    if (await anyVisible(page, modelOptionSel)) await closeModelMenu(page);
+    // vài trang vẽ lại nút ngay sau khi đổi model → cú bấm có thể rơi vào nút cũ; thử lại tối đa 3 lần
+    for (let attempt = 0; attempt < 3; attempt++) {
+      const button = visibleLoc(page, s.modelButton).first();
+      await button.waitFor({ timeout: 5000 }).catch(() => {}); // nút có thể hiện muộn hơn ô nhập
+      if ((await button.count()) === 0) return false;
+      await button.click({ timeout: 5000 }).catch(() => {});
+      try {
+        await visibleLoc(page, modelOptionSel).first().waitFor({ timeout: 3000 });
+        return true;
+      } catch {
+        await sleep(500);
+      }
+    }
+    return false;
+  }
+
+  async function readModelOptions(page) {
+    return visibleLoc(page, modelOptionSel).evaluateAll((els) =>
+      els.map((e, index) => {
+        const lines = e.innerText.split(/\r?\n/).map((x) => x.trim()).filter(Boolean);
+        return { index, name: lines[0] ?? '', description: lines.slice(1).join(' '), checked: e.getAttribute('aria-checked') === 'true' };
+      }));
+  }
+
+  async function closeModelMenu(page) {
+    await page.keyboard.press('Escape').catch(() => {});
+    const until = Date.now() + 3000;
+    while (Date.now() < until && (await anyVisible(page, modelOptionSel))) await sleep(150);
   }
 
   async function clickSend(page) {
@@ -149,6 +187,40 @@ export function createWebProvider(def) {
     },
 
     stop,
+
+    /** Đọc danh sách model chọn được từ menu của trang. null = trang không có / chưa hỗ trợ chọn model. */
+    async getModels(page) {
+      const opened = await openModelMenu(page);
+      if (!opened) return null;
+      const options = await readModelOptions(page);
+      await closeModelMenu(page);
+      return {
+        current: options.find((o) => o.checked)?.name ?? null,
+        options: options.map(({ name, description }) => ({ name, description })),
+      };
+    },
+
+    /** Chọn model theo tên (dòng đầu của mục trong menu). */
+    async setModel(page, name) {
+      const opened = await openModelMenu(page);
+      if (!opened) return { ok: false, current: null };
+      const options = await readModelOptions(page);
+      const current = options.find((o) => o.checked)?.name ?? null;
+      const target = options.find((o) => o.name === name) ?? options.find((o) => o.name.startsWith(name) || name.startsWith(o.name));
+      if (!target) {
+        await closeModelMenu(page);
+        return { ok: false, current };
+      }
+      if (target.checked) {
+        await closeModelMenu(page);
+        return { ok: true, current: target.name };
+      }
+      // bấm trực tiếp (không rê chuột): ChatGPT mở menu con khi rê chuột qua một model, làm menu chính bị 'inert'
+      await visibleLoc(page, modelOptionSel).nth(target.index).evaluate((el) => el.click());
+      await sleep(500);
+      if (await anyVisible(page, modelOptionSel)) await closeModelMenu(page);
+      return { ok: true, current: target.name };
+    },
 
     async send(page, text) {
       // trang vẫn đang trả lời câu trước (vd. lần trước bị dừng/quá giờ) → dừng hẳn rồi mới gửi
