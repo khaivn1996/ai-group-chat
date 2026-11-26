@@ -97,6 +97,7 @@ export function createWebProvider(def) {
       await button.click({ timeout: 5000 }).catch(() => {});
       try {
         await visibleLoc(page, modelOptionSel).first().waitFor({ timeout: 3000 });
+        await expandMoreModels(page);
         return true;
       } catch {
         await sleep(500);
@@ -105,12 +106,25 @@ export function createWebProvider(def) {
     return false;
   }
 
+  // Model phụ nằm trong mục con (vd. Claude: "More models") → rê chuột để mở ra
+  const MORE_MODELS = /^\s*(more models|other models|thêm mô hình|mô hình khác|xem thêm mô hình)/i;
+  async function expandMoreModels(page) {
+    const more = visibleLoc(page, '[role="menuitem"][aria-haspopup="menu"]').filter({ hasText: MORE_MODELS });
+    const n = await more.count().catch(() => 0);
+    for (let i = 0; i < n; i++) {
+      await more.nth(i).hover({ timeout: 2000 }).catch(() => {});
+      await sleep(700);
+    }
+  }
+
   async function readModelOptions(page) {
-    return visibleLoc(page, modelOptionSel).evaluateAll((els) =>
+    const all = await visibleLoc(page, modelOptionSel).evaluateAll((els) =>
       els.map((e, index) => {
         const lines = e.innerText.split(/\r?\n/).map((x) => x.trim()).filter(Boolean);
         return { index, name: lines[0] ?? '', description: lines.slice(1).join(' '), checked: e.getAttribute('aria-checked') === 'true' };
       }));
+    const seen = new Set();
+    return all.filter((o) => o.name && !seen.has(o.name) && seen.add(o.name));
   }
 
   async function closeModelMenu(page) {

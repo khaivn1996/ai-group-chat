@@ -1,6 +1,6 @@
 # AI Group Chat
 
-Phòng chat nhóm cho nhiều AI: **hỏi một lần**, ChatGPT, Gemini, Claude.ai và Perplexity cùng trả lời độc lập. Mỗi câu trả lời được lưu thành file `.md`. Khi cần chốt, gọi một AI đọc hết câu trả lời của các AI kia và viết kết luận.
+Phòng chat nhóm cho nhiều AI: **hỏi một lần**, ChatGPT, Gemini, Claude.ai, Perplexity và Muse cùng trả lời độc lập. Mỗi câu trả lời được lưu thành file `.md`. Khi cần chốt, gọi một AI đọc hết câu trả lời của các AI kia và viết kết luận.
 
 Không dùng API, không mất phí. Công cụ điều khiển các trang web chat miễn phí trong một cửa sổ Chrome đã đăng nhập sẵn.
 
@@ -8,7 +8,7 @@ Không dùng API, không mất phí. Công cụ điều khiển các trang web c
 
 - Windows, [Node.js](https://nodejs.org) 22 trở lên
 - Google Chrome
-- Tài khoản ChatGPT, Google (Gemini), Claude.ai, Perplexity (bản miễn phí là đủ)
+- Tài khoản ChatGPT, Google (Gemini), Claude.ai, Perplexity, Meta (Muse) (bản miễn phí là đủ)
 
 ## Cài đặt (một lần)
 
@@ -57,6 +57,7 @@ Muốn thử giao diện mà không cần Chrome/AI thật: `npm run fake` (các
 | `@Gemini giải thích thêm` | Chỉ gửi Gemini, trong cùng cuộc chat trước đó (Gemini nhớ ngữ cảnh) |
 | `Gemini, giải thích thêm` | Giống trên: bắt đầu tin nhắn bằng tên AI |
 | `@gpt @claude …` | Gửi cho nhiều AI chỉ định |
+| `@muse …` | Chỉ gửi Muse |
 | `Claude hãy review và tổng hợp giúp tôi kết luận` | **Tổng hợp**: Claude đọc mọi câu trả lời của các AI khác trong phiên và viết kết luận |
 | Nút **Tổng hợp bởi…** | Như trên, chọn AI từ menu (có thể gõ thêm yêu cầu vào ô nhập trước khi bấm) |
 
@@ -64,6 +65,34 @@ Muốn thử giao diện mà không cần Chrome/AI thật: `npm run fake` (các
 - Đính kèm hình hoặc tệp: bấm 📎, kéo thả vào khung chat, hoặc dán ảnh (Ctrl+V). AI nào không nhận tệp thì vẫn trả lời phần chữ và hiện cảnh báo ⚠.
 - Mỗi lúc chỉ chạy một lượt hỏi. Bấm **Dừng** để huỷ các AI chưa trả lời xong.
 - Mỗi câu trả lời có các nút **Copy**, **Mở .md** và **Web** (mở cuộc chat gốc trên trang của AI). Câu trả lời lỗi hoặc quá giờ có nút **Thử lại**.
+
+### Đổi model của từng AI
+
+Dưới tên mỗi AI ở cột trái có dòng **Model: …**. Bấm vào để xem danh sách model đọc trực tiếp từ trang của AI đó (chỉ các model tài khoản của bạn dùng được), rồi chọn một model hoặc **Mặc định của trang**.
+
+- Model đã chọn được lưu ở `data/models.json` và được áp dụng **trước mỗi lần gửi**, kể cả khi hỏi tiếp trong một cuộc chat cũ.
+- Nếu không chọn được (trang đổi giao diện, model bị gỡ…), câu trả lời vẫn chạy bằng model đang có và hiện cảnh báo ⚠ "Không chọn được model…".
+- Đổi model trên trang tạo chat mới cũng đổi model mặc định trên tài khoản của bạn ở trang đó (giống khi bạn tự chọn).
+- Muse không có menu chọn model.
+
+### Muse
+
+- Muse có **một cuộc chat chính liên tục** (giống nhắn tin), nên mọi phiên của công cụ đều gửi vào cùng cuộc chat đó và Muse nhớ cả các câu hỏi ở phiên khác.
+- Muse là agent: có lúc nó làm việc lâu hoặc dừng lại chờ bạn phê duyệt một hành động. Khi đó hãy mở muse.ai (hoặc bấm **Hiện cửa sổ**) để xử lý.
+
+### Đăng nhập bằng cookie (khi không đăng nhập được trong cửa sổ của công cụ)
+
+Ví dụ khi mã OTP lỗi. Bạn tự làm, **không gửi cookie/token cho ai**:
+
+1. Ở trình duyệt đã đăng nhập: cài extension **Cookie-Editor**, mở trang của AI → **Export** → **JSON**.
+2. Dán vào Notepad, lưu thành `data\muse-cookies.json` (thư mục `data/` không bao giờ được đưa lên git).
+3. Chạy (Chrome của công cụ phải đang chạy):
+
+   ```powershell
+   npm run import-cookies -- data\muse-cookies.json --delete
+   ```
+
+   Lệnh chỉ in số lượng cookie và tên miền, rồi xoá tệp. Tải lại trang trong cửa sổ Chrome của công cụ để kiểm tra.
 
 ### Trạng thái thường gặp
 
@@ -108,6 +137,7 @@ Các trang web thay đổi giao diện thường xuyên. Mỗi AI có một file
 - `src/providers/gemini.js`
 - `src/providers/claude.js`
 - `src/providers/perplexity.js`
+- `src/providers/muse.js`
 
 Logic dùng chung (gửi, chờ trả lời xong, lấy nội dung) nằm trong `src/providers/base.js`.
 

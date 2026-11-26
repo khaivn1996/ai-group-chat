@@ -24,9 +24,12 @@ const MOCK = `<!doctype html><meta charset="utf-8"><body>
   <div role="menuitemradio" aria-checked="true">Model A<br><small>nhanh, gọn</small></div>
   <div role="menuitemradio" aria-checked="false">Model B</div>
   <div role="menuitem">Model Pro Upgrade</div>
+  <div role="menuitem" aria-haspopup="menu" id="more">More models</div>
+  <div id="submenu" hidden><div role="menuitemradio" aria-checked="false">Model C</div></div>
 </div>
 <script>
   const menu = document.getElementById('menu');
+  document.getElementById('more').addEventListener('mouseenter', () => { document.getElementById('submenu').hidden = false; });
   document.getElementById('model').addEventListener('click', () => { menu.hidden = !menu.hidden; });
   // như Radix (ChatGPT): Escape → menu còn hiện thêm 400ms nhưng 'inert' (không bấm được)
   const closeDelay = Number(new URLSearchParams(location.search).get('closeDelay') || 0);
@@ -300,7 +303,7 @@ test('getModels lists selectable models (not locked ones) and the current one', 
   const { page, provider } = await openMock();
   const m = await provider.getModels(page);
   equal(m.current, 'Model A');
-  deepEqual(m.options, [{ name: 'Model A', description: 'nhanh, gọn' }, { name: 'Model B', description: '' }]);
+  deepEqual(m.options, [{ name: 'Model A', description: 'nhanh, gọn' }, { name: 'Model B', description: '' }, { name: 'Model C', description: '' }]);
   ok(await page.locator('#menu').isHidden());
 });
 
@@ -339,4 +342,11 @@ test('userMessage: extract joins every reply bubble after the last question', { 
   match(html, /Trả lời cho: Câu hai/);
   match(html, /Bong bóng thứ hai/);
   ok(!html.includes('Câu một'));
+});
+
+test('models hidden under a "More models" submenu are listed and selectable', { skip: !CHROME }, async () => {
+  const { page, provider } = await openMock();
+  deepEqual((await provider.getModels(page)).options.map((o) => o.name), ['Model A', 'Model B', 'Model C']);
+  deepEqual(await provider.setModel(page, 'Model C'), { ok: true, current: 'Model C' });
+  equal(await page.locator('#model').innerText(), 'Model C');
 });
