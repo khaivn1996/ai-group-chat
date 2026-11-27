@@ -13,9 +13,29 @@ Không dùng API, không mất phí. Công cụ điều khiển các trang web c
 ## Cài đặt (một lần)
 
 ```powershell
-cd D:\DESST\ai-group-chat
+git clone https://github.com/khaivn1996/ai-group-chat.git
+cd ai-group-chat
 npm install
+powershell.exe -NoProfile -ExecutionPolicy Bypass -File .\setup.ps1
 ```
+
+Script tự thêm thư mục vừa clone vào User PATH (không cần Administrator, không thêm trùng). Mở terminal mới để nhận PATH. Nếu đã clone repo, chỉ cần chạy `npm install` và lệnh setup trong thư mục repo.
+
+Từ bất kỳ thư mục nào trong CMD hoặc PowerShell:
+
+```powershell
+ai-group-chat          # hỏi cách chạy như npm start
+ai-group-chat --tray   # chạy ngầm, tương đương chọn 1
+ai-group-chat --here   # chạy trong terminal, tương đương chọn 2
+```
+
+Nếu di chuyển hoặc xoá repo, gỡ đường dẫn cũ trước bằng lệnh sau (chạy tại repo cũ), rồi chạy setup ở vị trí mới nếu cần:
+
+```powershell
+powershell.exe -NoProfile -ExecutionPolicy Bypass -File .\setup.ps1 -Remove
+```
+
+Không cần chạy lại setup sau mỗi lần `git pull` nếu vị trí repo không đổi.
 
 ## Chạy
 
@@ -28,7 +48,7 @@ Lệnh sẽ hỏi chạy kiểu nào:
 - **[1] Chạy ngầm ở khay hệ thống** (nhấn Enter là chọn cái này). Server chạy ngầm, biểu tượng 4 chấm màu hiện ở góc phải thanh taskbar, trình duyệt tự mở <http://127.0.0.1:3777>. Lúc này **đóng cửa sổ cmd cũng không sao**.
 - **[2] Chạy ngay trong cửa sổ này**: như trước, đóng cửa sổ là tắt server.
 
-Bỏ qua câu hỏi: `npm run tray` (khay hệ thống) hoặc `npm run server` (chạy trong cửa sổ). Gõ `npm start` khi đã chạy rồi thì chỉ mở lại trang chat, không chạy thêm bản thứ hai.
+Bỏ qua câu hỏi: `npm start -- --tray` hoặc `npm run tray` (khay hệ thống), `npm start -- --here` (chạy trong cửa sổ). `npm run server` khởi chạy server trực tiếp. Dấu `--` trước `--tray` hoặc `--here` là cần thiết khi dùng `npm start`. Các lệnh npm này chạy trong thư mục repo. Gõ `npm start` khi đã chạy rồi thì chỉ mở lại trang chat, không chạy thêm bản thứ hai.
 
 **Biểu tượng ở khay hệ thống:**
 
